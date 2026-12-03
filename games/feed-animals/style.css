@@ -145,3 +145,7 @@ kbd { font: 900 22px system-ui; background: #fff; color: #1b1f2a; border-radius:
   .stat .val { font-size: 28px; } #luck .big { font-size: 46px; } .tube { height: 260px; width: 72px; }
   .help { display: none; } .grid4 { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* 쉬프트 락 조준점 */
+#crosshair { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #1b1f2a, inset 0 0 0 2px #1b1f2a; opacity: .9; }

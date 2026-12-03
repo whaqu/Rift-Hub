@@ -86,7 +86,7 @@ function init() {
   if (!save.name) save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
 
   const S = {
-    mode: 'walk', t: 0, ui: false,
+    mode: 'walk', t: 0, ui: false, shiftLock: false,
     meterT: 0, meterV: 0, bonus: 0, dist: 0,
     food: null, landX: 0, fT: 0, fDur: 1, apex: 10,
     catch: null, lastZone: 0, bannerT: 0,
@@ -270,6 +270,10 @@ function init() {
       player.position.x = clamp(player.position.x + dx * speed * dt, BASE.minX + 1.5, BASE.maxX - 1.5);
       player.position.z = clamp(player.position.z + dz * speed * dt, BASE.minZ + 2, BASE.maxZ - 2);
       player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(-dz, dx), 0.25);
+    }
+    if (S.shiftLock) {
+      // 쉬프트 락: 캐릭터가 항상 카메라가 보는 방향을 향함 (A/D는 옆걸음)
+      player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(Math.sin(cam.yaw), -Math.cos(cam.yaw)), 0.3);
     }
     posePlayer(player, 'walk', time, speed);
   }
@@ -816,6 +820,31 @@ function init() {
     else if (S.mode === 'card') confirmCatch();
     else if (S.mode === 'aim') stopMeter();
   }
+  /* ───────── 쉬프트 락 (로블록스식 마우스 고정 시점) ───────── */
+  const crosshair = $('#crosshair');
+  function setShiftLock(on) {
+    if (on === S.shiftLock) return;
+    if (on && (S.mode !== 'walk' || panel)) return;
+    S.shiftLock = on;
+    crosshair.hidden = !on;
+    drag = null;
+    if (on) {
+      try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잠금 실패해도 마우스 이동으로 시점 회전 */ }
+      toast('🔒 쉬프트 락 (Shift로 해제)');
+    } else if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }
+  // Esc 등으로 브라우저가 마우스 고정을 풀면 쉬프트 락도 해제
+  document.addEventListener('pointerlockchange', () => {
+    if (!document.pointerLockElement && S.shiftLock) { S.shiftLock = false; crosshair.hidden = true; }
+  });
+  addEventListener('mousemove', (e) => {
+    if (!S.shiftLock) return;
+    cam.yaw += e.movementX * 0.0035;
+    cam.pitch = clamp(cam.pitch + e.movementY * 0.003, 0.08, 1.35);
+  });
+
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Escape') {
@@ -828,6 +857,7 @@ function init() {
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyE' || e.code === 'Enter') interact();
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setShiftLock(!S.shiftLock);
     if (e.code === 'Space') {
       if (S.mode === 'aim') stopMeter();
       else if (S.mode === 'card') confirmCatch();
@@ -845,7 +875,7 @@ function init() {
     if (e.button === 2 || e.button === 0) drag = { x: e.clientX, y: e.clientY };
   });
   addEventListener('pointermove', (e) => {
-    if (!drag || !['walk', 'train'].includes(S.mode)) return;
+    if (!drag || S.shiftLock || !['walk', 'train'].includes(S.mode)) return;
     cam.yaw += (e.clientX - drag.x) * 0.006; // 오른쪽으로 끌면 시점도 오른쪽으로
     cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.005, 0.08, 1.35);
     drag = { x: e.clientX, y: e.clientY };
@@ -866,6 +896,10 @@ function init() {
       case 'walk':
       case 'train': {
         tgt.set(pp.x, pp.y + 2.4, pp.z);
+        if (S.shiftLock && S.mode === 'walk') {
+          tgt.x += Math.sin(cam.yaw) * 1.9; // 캐릭터가 화면 왼쪽으로 가도록 오른쪽 어깨 위에서 봄
+          tgt.z -= Math.cos(cam.yaw) * 1.9;
+        }
         const d = S.mode === 'train' ? Math.min(cam.dist, 12) : cam.dist;
         dPos.set(
           tgt.x + Math.cos(cam.yaw) * Math.cos(cam.pitch) * d,
@@ -987,6 +1021,7 @@ function init() {
     updateCamera(dt);
 
     // 상호작용 안내
+    if (S.shiftLock && (S.mode !== 'walk' || panel)) setShiftLock(false);
     nearSpot = S.mode === 'walk' && !S.ui ? findNearSpot() : null;
     $('#prompt').hidden = !nearSpot;
     if (nearSpot) $('#promptText').textContent = nearSpot.label;
@@ -1016,7 +1051,7 @@ function init() {
   if (/[?&]debug/.test(location.search)) {
     window.__feed = {
       S, save, THREE, scene, camera, renderer, cam, player,
-      enterAim, stopMeter, confirmCatch, enterTrain, exitTrain, openShop, openAnimals, openIndex, openSettings, openRanking, closePanel,
+      enterAim, stopMeter, confirmCatch, setShiftLock, enterTrain, exitTrain, openShop, openAnimals, openIndex, openSettings, openRanking, closePanel,
       setMode, invalidate, syncPen, toast,
       peek(x) { S.landX = x; S.landY = -LANE_DROP + 0.4; setMode('peek'); camInit = false; },
       give(n) { save.money += n; },
