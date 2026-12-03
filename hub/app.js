@@ -63,12 +63,15 @@ async function loadHubGames() {
 }
 
 async function init() {
+  // 목록을 다 불러올 때까지 로딩 표시. 0개로 먼저 보이지 않게 합니다.
   const [hub, shared] = await Promise.all([loadHubGames(), fetchHubGames()]);
   // 공유 목록(Supabase)을 우선 사용하고, 불러오지 못하면 이 브라우저의 임시 목록을 씁니다.
   const external = shared
     ? shared.map((g) => ({ ...g, type: 'external', tags: g.tags || [] }))
     : loadUserGames().map((g) => ({ ...g, type: 'external', tags: g.tags || [] }));
   state.games = [...hub, ...external];
+  $('#loading').hidden = true;
+  $('#count-label').hidden = false;
   renderTags();
   render();
 }

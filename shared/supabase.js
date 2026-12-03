@@ -21,7 +21,7 @@ export async function fetchHubGames() {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/hub_games?select=*&order=created_at.asc`,
-      { headers },
+      { headers, signal: AbortSignal.timeout(8000) },
     );
     if (!res.ok) return null;
     return await res.json();

@@ -38,8 +38,13 @@
 
     <section class="toolbar" aria-label="필터">
       <div id="tags" class="tags"></div>
-      <div class="count"><span id="count">0</span>개의 게임</div>
+      <div class="count"><span id="count"></span><span id="count-label" hidden>개의 게임</span></div>
     </section>
+
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>게임 목록을 불러오는 중…</span>
+    </div>
 
     <section id="grid" class="grid-cards" aria-live="polite"></section>
 
