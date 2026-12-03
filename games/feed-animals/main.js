@@ -808,7 +808,7 @@ function init() {
   });
   addEventListener('pointermove', (e) => {
     if (!drag || !['walk', 'train'].includes(S.mode)) return;
-    cam.yaw -= (e.clientX - drag.x) * 0.006;
+    cam.yaw += (e.clientX - drag.x) * 0.006; // 오른쪽으로 끌면 시점도 오른쪽으로
     cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.005, 0.08, 1.35);
     drag = { x: e.clientX, y: e.clientY };
   });
