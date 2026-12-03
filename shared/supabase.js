@@ -8,6 +8,9 @@
 export const SUPABASE_URL = 'https://lrrpkjpnbvvsstvtclfe.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B-I2zH75mQl1tDX-nQwXSA_q7FgmR6Q';
 
+/** 어드민 쓰기 전용 Edge Function (비밀번호는 서버에서 검증) */
+export const HUB_ADMIN_URL = `${SUPABASE_URL}/functions/v1/hub-admin`;
+
 const headers = {
   apikey: SUPABASE_PUBLISHABLE_KEY,
   Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,

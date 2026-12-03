@@ -5,7 +5,7 @@
  *  - 외부 게임(external)은 새 탭에서 엽니다.
  */
 import { launchGame } from '../shared/gate.js';
-import { fetchHubGames } from '../shared/supabase.js';
+import { fetchHubGames, HUB_ADMIN_URL } from '../shared/supabase.js';
 import { initInputMode } from '../shared/input.js';
 
 initInputMode();
@@ -268,10 +268,15 @@ function renderManageList() {
       del.type = 'button';
       del.className = 'btn btn-danger';
       del.textContent = '삭제';
-      del.addEventListener('click', () => {
+      del.addEventListener('click', async () => {
         if (!isAdmin()) return;
         if (!confirm(`"${g.title}"을(를) 목록에서 삭제할까요?`)) return;
-        saveUserGames(loadUserGames().filter((x) => x.id !== g.id));
+        try {
+          await adminCall({ action: 'delete', id: g.id });
+        } catch {
+          alert('삭제하지 못했습니다. 비밀번호를 확인하거나 다시 시도해 주세요.');
+          return;
+        }
         state.games = state.games.filter((x) => x.id !== g.id);
         renderTags();
         render();
@@ -302,15 +307,23 @@ function closeModal() {
  * 우회할 수 있으므로 "실수로 추가하는 것을 막는 잠금" 정도로만 보세요.
  * 진짜 권한 제어가 필요하면 Supabase 인증 + RLS로 옮겨야 합니다.
  */
-const ADMIN_HASH = '83de5bf590789716a4c4bdabc214c369c0ff540250fa4ed7e404cdb97f9aea8f';
-const ADMIN_KEY = 'rift:admin';
+// 비밀번호는 Supabase Edge Function(hub-admin)에서 서버가 검증합니다.
+// 브라우저에는 입력한 비밀번호를 탭 메모리에만 보관합니다 (새로고침하면 다시 입력).
+let adminPassword = null;
 
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const isAdmin = () => adminPassword !== null;
+
+/** hub-admin 함수 호출. 실패 시 Error를 던집니다. */
+async function adminCall(payload) {
+  const res = await fetch(HUB_ADMIN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: adminPassword, ...payload }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 401 ? 'unauthorized' : data.error || '요청에 실패했습니다.');
+  return data;
 }
-
-const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === ADMIN_HASH;
 
 function syncAdminUi() {
   document.documentElement.toggleAttribute('data-admin', isAdmin());
@@ -337,25 +350,24 @@ authModal.querySelectorAll('[data-close-auth]').forEach((el) => el.addEventListe
 
 authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!crypto?.subtle) {
-    authError.textContent = '이 주소에서는 인증을 쓸 수 없습니다. https 또는 localhost로 접속해 주세요.';
-    authError.hidden = false;
-    return;
-  }
-  const hash = await sha256Hex(authForm.elements.password.value);
-  if (hash !== ADMIN_HASH) {
-    authError.textContent = '비밀번호가 올바르지 않습니다.';
+  const candidate = authForm.elements.password.value;
+  authError.hidden = true;
+  try {
+    adminPassword = candidate;
+    await adminCall({ action: 'verify' });
+  } catch (err) {
+    adminPassword = null;
+    authError.textContent = err.message === 'unauthorized'
+      ? '비밀번호가 올바르지 않습니다.'
+      : '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.';
     authError.hidden = false;
     authForm.elements.password.select();
     return;
   }
-  sessionStorage.setItem(ADMIN_KEY, ADMIN_HASH);
-  syncAdminUi();
   authModal.hidden = true;
+  document.documentElement.toggleAttribute('data-admin', true);
   openModal();
 });
-
-syncAdminUi();
 
 /* 추가 버튼은 화면에 보이지 않습니다. 아래 둘 중 하나로 열 수 있습니다.
  *  1) 화면 맨 아래 "© Rift Hub"를 2초 안에 5번 클릭
@@ -390,7 +402,7 @@ window.addEventListener('keydown', (e) => {
   else if (!authModal.hidden) closeAuth();
 });
 
-form.addEventListener('submit', (e) => {
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const title = form.elements.title.value.trim();
   const url = safeHttpUrl(form.elements.url.value);
@@ -410,12 +422,22 @@ form.addEventListener('submit', (e) => {
   if (!isAdmin()) return fail('어드민 인증이 필요합니다. 창을 닫고 다시 시도해 주세요.');
   if (!title) return fail('게임 이름을 입력해 주세요.');
   if (!url) return fail('http:// 또는 https:// 로 시작하는 올바른 주소를 입력해 주세요.');
-
   if (imageRaw && !thumbnail) return fail('이미지 주소는 http:// 또는 https:// 로 시작해야 합니다.');
 
-  const game = { id: `user-${Date.now().toString(36)}`, title, url, thumbnail, description, tags };
-  saveUserGames([...loadUserGames(), game]);
-  state.games.push({ ...game, type: 'external' });
+  let saved;
+  try {
+    const data = await adminCall({
+      action: 'add',
+      game: { title, url, thumbnail: thumbnail || null, description, tags },
+    });
+    saved = data.game;
+  } catch (err) {
+    return fail(err.message === 'unauthorized'
+      ? '비밀번호가 맞지 않습니다. 창을 닫고 다시 인증해 주세요.'
+      : '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  }
+
+  state.games.push({ ...saved, type: 'external', tags: saved.tags || [] });
   renderTags();
   render();
   renderManageList();
