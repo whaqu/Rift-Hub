@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>동물에게 먹이를 던지세요</title>
+  <!-- Three.js 버전은 한 곳에서만 관리합니다. 올릴 때 세 줄 모두 같이 바꾸세요. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd8ff;
+      font-family: system-ui, -apple-system, 'Malgun Gothic', sans-serif; color: #1b1f2a; }
+    #stage { position: fixed; inset: 0; }
+    #stage canvas { display: block; width: 100%; height: 100%; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+    .top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 12px;
+      justify-content: space-between; font-weight: 700; font-size: 18px; }
+    .chip { background: rgba(255,255,255,.7); backdrop-filter: blur(8px); border-radius: 12px;
+      padding: 8px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+    #zone { position: absolute; top: 64px; left: 14px; background: rgba(255,255,255,.7);
+      border-radius: 12px; padding: 6px 12px; font-weight: 700; }
+    .charge { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      width: min(420px, 70vw); height: 14px; background: rgba(255,255,255,.6); border-radius: 8px; overflow: hidden; }
+    #chargeBar { height: 100%; width: 0%; background: linear-gradient(90deg,#ffd54f,#ff7043); }
+
+    #side { position: fixed; right: 14px; top: 64px; width: 220px; pointer-events: auto;
+      display: flex; flex-direction: column; gap: 8px; }
+    #shop { display: flex; flex-direction: column; gap: 6px; }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 9px 12px;
+      background: rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.12); text-align: left; }
+    button:hover { background: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    button.food.sel { outline: 3px solid #ff8a3d; }
+    #log { background: rgba(255,255,255,.7); border-radius: 10px; padding: 8px 10px; font-size: 13px;
+      min-height: 20px; }
+    #log div { padding: 2px 0; }
+
+    #overlay { position: fixed; inset: 0; background: rgba(20,30,50,.45); display: flex;
+      align-items: center; justify-content: center; }
+    .panel { background: rgba(255,255,255,.95); border-radius: 18px; padding: 26px 28px;
+      width: min(420px, 90vw); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+    .panel h1 { margin: 0 0 6px; font-size: 26px; }
+    .panel p { margin: 6px 0 14px; line-height: 1.55; }
+    .panel .primary { background: #ff8a3d; color: #fff; font-weight: 700; text-align: center; }
+    .panel .row { display: flex; gap: 8px; margin: 10px 0; }
+    .panel input { flex: 1; font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid #ccd; }
+    ol.rank { padding-left: 22px; margin: 6px 0 0; max-height: 180px; overflow: auto; }
+    ol.rank li { padding: 2px 0; }
+    .sub { color: #556; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="hud">
+    <div class="top">
+      <div class="chip">💰 <span id="money">0</span></div>
+      <div class="chip">⏱ <span id="time">5:00</span></div>
+      <div class="chip">📍 최고 <span id="dist">0</span>m</div>
+    </div>
+    <div id="zone">숲</div>
+    <div class="charge"><div id="chargeBar"></div></div>
+  </div>
+
+  <div id="side">
+    <div id="shop"></div>
+    <button id="upgrade"></button>
+    <div id="log"></div>
+  </div>
+
+  <div id="overlay">
+    <div class="panel" id="panelStart">
+      <h1>동물에게 먹이를 던지세요</h1>
+      <p>스페이스바(또는 마우스)를 누르고 있다가 놓으면 먹이를 던집니다.
+        멀리 던질수록 새로운 구역과 희귀한 동물이 나옵니다. 5분 동안 가장 많이 번 사람이 1위입니다.</p>
+      <button class="primary" id="startBtn">시작</button>
+      <p class="sub">기록 (이 브라우저)</p>
+      <ol class="rank" id="rankingStart"></ol>
+    </div>
+
+    <div class="panel" id="panelEnd" hidden>
+      <h1>라운드 종료</h1>
+      <p id="resultScore"></p>
+      <div class="row">
+        <input id="nick" maxlength="12" placeholder="닉네임 (12자 이내)" />
+        <button id="submitBtn" class="primary">등록</button>
+      </div>
+      <p class="sub">랭킹</p>
+      <ol class="rank" id="rankingEnd"></ol>
+      <div class="row"><button class="primary" id="restartBtn">다시 하기</button></div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

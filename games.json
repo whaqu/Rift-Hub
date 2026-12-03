@@ -1,3 +1,11 @@
 {
-  "games": []
+  "games": [
+    {
+      "id": "feed-animals",
+      "title": "동물에게 먹이를 던지세요",
+      "description": "먹이를 던져 동물을 유치하고 수익을 쌓는 5분 라운드 랭킹 게임 (초안)",
+      "tags": ["3D", "시뮬레이션", "랭킹"],
+      "path": "games/feed-animals/index.html"
+    }
+  ]
 }
