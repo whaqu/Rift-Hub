@@ -159,24 +159,6 @@ function createCard(game, index) {
     card.appendChild(tags);
   }
 
-  if (game.type === 'external') {
-    const rm = document.createElement('button');
-    rm.type = 'button';
-    rm.className = 'remove';
-    rm.title = '목록에서 삭제';
-    rm.setAttribute('aria-label', `${game.title} 삭제`);
-    rm.textContent = '×';
-    rm.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!confirm(`"${game.title}"을(를) 목록에서 삭제할까요?`)) return;
-      saveUserGames(loadUserGames().filter((g) => g.id !== game.id));
-      state.games = state.games.filter((g) => g.id !== game.id);
-      renderTags();
-      render();
-    });
-    card.appendChild(rm);
-  }
-
   const open = () => openGame(game);
   card.addEventListener('click', open);
   card.addEventListener('keydown', (e) => {
@@ -259,10 +241,48 @@ const form = $('#add-form');
 const errorBox = $('#form-error');
 let lastFocus = null;
 
+/* 어드민 창 안의 "등록한 링크 관리" 목록 (삭제는 여기서만 가능) */
+function renderManageList() {
+  const box = $('#manage-list');
+  const mine = state.games.filter((g) => g.type === 'external');
+  if (!mine.length) {
+    const p = document.createElement('p');
+    p.className = 'manage-empty';
+    p.textContent = '등록한 링크가 없습니다.';
+    box.replaceChildren(p);
+    return;
+  }
+  box.replaceChildren(
+    ...mine.map((g) => {
+      const row = document.createElement('div');
+      row.className = 'manage-row';
+      const name = document.createElement('span');
+      name.textContent = g.title;
+      name.title = g.url;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-danger';
+      del.textContent = '삭제';
+      del.addEventListener('click', () => {
+        if (!isAdmin()) return;
+        if (!confirm(`"${g.title}"을(를) 목록에서 삭제할까요?`)) return;
+        saveUserGames(loadUserGames().filter((x) => x.id !== g.id));
+        state.games = state.games.filter((x) => x.id !== g.id);
+        renderTags();
+        render();
+        renderManageList();
+      });
+      row.append(name, del);
+      return row;
+    }),
+  );
+}
+
 function openModal() {
   lastFocus = document.activeElement;
   errorBox.hidden = true;
   form.reset();
+  renderManageList();
   modal.hidden = false;
   form.elements.title.focus();
 }
@@ -393,6 +413,8 @@ form.addEventListener('submit', (e) => {
   state.games.push({ ...game, type: 'external' });
   renderTags();
   render();
+  renderManageList();
+  form.reset();
   closeModal();
 });
 
