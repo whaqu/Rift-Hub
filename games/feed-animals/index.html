@@ -14,89 +14,72 @@
     }
   }
   </script>
-  <style>
-    [hidden] { display: none !important; }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd8ff;
-      font-family: system-ui, -apple-system, 'Malgun Gothic', sans-serif; color: #1b1f2a; }
-    #stage { position: fixed; inset: 0; }
-    #stage canvas { display: block; width: 100%; height: 100%; }
-
-    #hud { position: fixed; inset: 0; pointer-events: none; }
-    .top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 12px;
-      justify-content: space-between; font-weight: 700; font-size: 18px; }
-    .chip { background: rgba(255,255,255,.7); backdrop-filter: blur(8px); border-radius: 12px;
-      padding: 8px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
-    #zone { position: absolute; top: 64px; left: 14px; background: rgba(255,255,255,.7);
-      border-radius: 12px; padding: 6px 12px; font-weight: 700; }
-    .charge { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-      width: min(420px, 70vw); height: 14px; background: rgba(255,255,255,.6); border-radius: 8px; overflow: hidden; }
-    #chargeBar { height: 100%; width: 0%; background: linear-gradient(90deg,#ffd54f,#ff7043); }
-
-    #side { position: fixed; right: 14px; top: 64px; width: 220px; pointer-events: auto;
-      display: flex; flex-direction: column; gap: 8px; }
-    #shop { display: flex; flex-direction: column; gap: 6px; }
-    button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 9px 12px;
-      background: rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.12); text-align: left; }
-    button:hover { background: #fff; }
-    button:disabled { opacity: .5; cursor: default; }
-    button.food.sel { outline: 3px solid #ff8a3d; }
-    #log { background: rgba(255,255,255,.7); border-radius: 10px; padding: 8px 10px; font-size: 13px;
-      min-height: 20px; }
-    #log div { padding: 2px 0; }
-
-    #overlay { position: fixed; inset: 0; background: rgba(20,30,50,.45); display: flex;
-      align-items: center; justify-content: center; }
-    .panel { background: rgba(255,255,255,.95); border-radius: 18px; padding: 26px 28px;
-      width: min(420px, 90vw); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
-    .panel h1 { margin: 0 0 6px; font-size: 26px; }
-    .panel p { margin: 6px 0 14px; line-height: 1.55; }
-    .panel .primary { background: #ff8a3d; color: #fff; font-weight: 700; text-align: center; }
-    .panel .row { display: flex; gap: 8px; margin: 10px 0; }
-    .panel input { flex: 1; font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid #ccd; }
-    ol.rank { padding-left: 22px; margin: 6px 0 0; max-height: 180px; overflow: auto; }
-    ol.rank li { padding: 2px 0; }
-    .sub { color: #556; font-size: 14px; }
-  </style>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="stage"></div>
 
   <div id="hud">
-    <div class="top">
-      <div class="chip">💰 <span id="money">0</span></div>
-      <div class="chip">⏱ <span id="time">5:00</span></div>
-      <div class="chip">📍 최고 <span id="dist">0</span>m</div>
-    </div>
-    <div id="zone">숲</div>
-    <div class="charge"><div id="chargeBar"></div></div>
-  </div>
+    <!-- 비행 중: 행운 + 구역 배너 -->
+    <div id="luck" hidden><div class="big outline" id="luckVal">1.00X</div><div class="small outline">행운</div></div>
+    <div id="zoneBanner" hidden><span class="outline" id="zoneName">숲</span></div>
 
-  <div id="side">
-    <div id="shop"></div>
-    <button id="upgrade"></button>
-    <div id="log"></div>
-  </div>
-
-  <div id="overlay">
-    <div class="panel" id="panelStart">
-      <h1>동물에게 먹이를 던지세요</h1>
-      <p>스페이스바(또는 마우스)를 누르고 있다가 놓으면 먹이를 던집니다.
-        멀리 던질수록 새로운 구역과 희귀한 동물이 나옵니다. 5분 동안 가장 많이 번 사람이 1위입니다.</p>
-      <button class="primary" id="startBtn">시작</button>
-      <p class="sub">기록 (이 브라우저)</p>
-      <ol class="rank" id="rankingStart"></ol>
-    </div>
-
-    <div class="panel" id="panelEnd" hidden>
-      <h1>라운드 종료</h1>
-      <p id="resultScore"></p>
-      <div class="row">
-        <input id="nick" maxlength="12" placeholder="닉네임 (12자 이내)" />
-        <button id="submitBtn" class="primary">등록</button>
+    <!-- 던지기 게이지 -->
+    <div id="meter" hidden>
+      <div class="meterTop outline" id="meterVal">+0</div>
+      <div class="tube">
+        <div class="fill" id="meterFill"></div>
+        <div class="ticks"></div>
       </div>
-      <p class="sub">랭킹</p>
-      <ol class="rank" id="rankingEnd"></ol>
-      <div class="row"><button class="primary" id="restartBtn">다시 하기</button></div>
+      <div class="meterHint outline">클릭 / 스페이스로 멈추기</div>
+    </div>
+    <div id="powerPop" class="outline" hidden>+20 파워</div>
+
+    <!-- 왼쪽 / 오른쪽 메뉴 -->
+    <div class="sideBtns left">
+      <button class="menuBtn" id="btnIndex"><span class="ico">📘</span><span class="outline">인덱스</span></button>
+      <button class="menuBtn" id="btnShop"><span class="ico">🧺</span><span class="outline">상점</span></button>
+    </div>
+    <div class="sideBtns right">
+      <button class="menuBtn" id="btnAnimals"><span class="ico">🐾</span><span class="outline">동물</span></button>
+      <button class="menuBtn small" id="btnSettings"><span class="ico">⚙️</span></button>
+    </div>
+
+    <!-- 왼쪽 아래 스탯 -->
+    <div id="stats">
+      <div class="stat power"><span class="ico">💪</span><span class="outline val" id="level">1</span>
+        <div class="xpbar"><div id="xpFill"></div></div></div>
+      <div class="stat money"><span class="ico">💵</span><span class="outline val" id="money">$0</span>
+        <span class="outline rate" id="rate">$0/s</span></div>
+    </div>
+
+    <div id="prompt" hidden><kbd>E</kbd><span class="outline" id="promptText">던지기</span></div>
+    <div id="toasts"></div>
+    <div id="floaters"></div>
+    <button id="bonusBtn" hidden>⚡ +보너스!</button>
+    <div id="trainBar" hidden>
+      <span class="outline" id="trainInfo">훈련 중</span>
+      <button class="chunky" id="stopTrain">그만하기 (E)</button>
+    </div>
+    <div class="help outline">WASD 이동 · 드래그 카메라 · 휠 줌 · E 상호작용 · 비행 중 스페이스 누르면 빨리감기</div>
+  </div>
+
+  <!-- 포획 카드 -->
+  <div id="catchCard" hidden>
+    <div class="rarity outline" id="catchRarity">일반</div>
+    <div class="cname outline" id="catchName">토끼</div>
+    <div class="tags" id="catchTags"></div>
+    <div class="cincome outline" id="catchIncome">$1/s</div>
+    <div class="odds" id="catchOdds"></div>
+    <button class="chunky green" id="catchOk">확인 (E)</button>
+  </div>
+
+  <!-- 공용 창 -->
+  <div id="modal" hidden>
+    <div class="panel">
+      <div class="panelHead"><span class="outline" id="panelTitle">상점</span><button id="panelClose">✕</button></div>
+      <div class="tabs" id="panelTabs"></div>
+      <div class="panelBody" id="panelBody"></div>
     </div>
   </div>
 

@@ -3,7 +3,7 @@
     {
       "id": "feed-animals",
       "title": "동물에게 먹이를 던지세요",
-      "description": "먹이를 던져 동물을 유치하고 수익을 쌓는 5분 라운드 랭킹 게임 (초안)",
+      "description": "철봉으로 힘을 키워 먹이를 더 멀리 던지고, 구역마다 다른 동물을 불러 기지에서 수익을 쌓는 3D 키우기 게임",
       "tags": ["3D", "시뮬레이션", "랭킹"],
       "path": "games/feed-animals/index.html"
     }

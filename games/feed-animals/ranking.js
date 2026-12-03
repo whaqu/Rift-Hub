@@ -1,13 +1,9 @@
 /**
- * 랭킹 저장소 (초안: 이 브라우저 localStorage)
- *
- * 실시간 멀티플레이는 없지만 전체 랭킹은 Supabase에 저장해야 합니다.
- * 나중에 Supabase로 바꿀 때 이 두 함수의 내부만 교체합니다.
- *  - 점수는 클라이언트가 보낸 값을 그대로 믿지 않고, 서버(Edge Function)에서 검증해야 합니다.
+ * 랭킹 (초안: 이 브라우저 localStorage에 닉네임별 기록)
+ * 전체 랭킹은 Supabase 테이블 + Edge Function 검증으로 교체 예정.
+ * 교체 시 loadRanking / submitRanking 내부만 바꾸면 됨.
  */
-
 const KEY = 'rift:feed-animals:ranking';
-const TOP_N = 10;
 
 export function loadRanking() {
   try {
@@ -18,16 +14,22 @@ export function loadRanking() {
   }
 }
 
-/**
- * @param {{ name: string, score: number, dist: number }} entry
- * @returns {{ name: string, score: number, dist: number, at: number }[]} 갱신된 상위 목록
- */
-export function submitRanking({ name, score, dist }) {
-  const clean = String(name || '익명').trim().slice(0, 12) || '익명';
+/** 같은 닉네임 기록은 더 좋은 값으로 갱신 */
+export function submitRanking({ name, earned, level, bestDist }) {
+  if (!name) return loadRanking();
   const list = loadRanking();
-  list.push({ name: clean, score: Math.floor(score), dist: Math.floor(dist), at: Date.now() });
-  list.sort((a, b) => b.score - a.score);
-  const top = list.slice(0, TOP_N);
-  localStorage.setItem(KEY, JSON.stringify(top));
-  return top;
+  let row = list.find((r) => r.name === name);
+  if (!row) {
+    row = { name, earned: 0, level: 0, bestDist: 0 };
+    list.push(row);
+  }
+  row.earned = Math.max(row.earned, Math.floor(earned));
+  row.level = Math.max(row.level, Math.floor(level));
+  row.bestDist = Math.max(row.bestDist, Math.floor(bestDist));
+  localStorage.setItem(KEY, JSON.stringify(list.slice(-50)));
+  return list;
+}
+
+export function topBy(list, key) {
+  return [...list].sort((a, b) => b[key] - a[key]).slice(0, 10);
 }

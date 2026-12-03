@@ -1,487 +1,989 @@
 /**
- * 동물에게 먹이를 던지세요 — Three.js 초안
+ * 동물에게 먹이를 던지세요 — 게임 루프
  *
- * 조작: 스페이스바 또는 마우스 누르고 있기 = 충전, 놓기 = 던지기
- *       1~6 = 먹이 선택, 힘 강화/먹이 구매는 화면 버튼
- * 규칙: 5분 라운드. 동물을 유치하면 초당 수익이 생기고, 라운드 총 수익이 점수.
+ * 흐름: 철봉 훈련(힘 레벨↑) → 던지기 게이지 → 먹이 비행 → 착지 거리로 구역 결정
+ *       → 동물 포획(크기/변이 굴림) → 기지 우리에서 초당 수익 → 상점/판매/도감
+ *
+ * 저장·랭킹은 localStorage (서버 검증 전 단계).
  */
 import * as THREE from 'three';
 import { requireHubLaunch } from '../../shared/gate.js';
-import { createRenderer, applyEnvironment, addDefaultLights } from '../../shared/render.js';
-import { getQualityPreset, applyQualityToRenderer, applyQualityToScene } from '../../shared/quality.js';
+import { createRenderer } from '../../shared/render.js';
 import {
-  ROUND_SECONDS, GRAVITY, THROW, ZONES, FOODS, ANIMALS, upgradeCost, zoneIndexAt,
+  getQualityPreset, setQualityPreset, QUALITY_PRESETS, applyQualityToRenderer, applyQualityToScene,
+} from '../../shared/quality.js';
+import {
+  ZONES, FOODS, BARS, TRAIN, THROW, SIZES, MUTATIONS, RARITIES, ANIMALS, animalById, PLOT, SELL_MULT,
+  OFFLINE_CAP_SEC, zoneIndexAt, depthInZone, throwDistance, xpForNext, plotUpgradeCost, indexReward, fmt,
 } from './data.js';
-import { loadRanking, submitRanking } from './ranking.js';
+import { buildWorld, buildLeaderboards, drawLeaderboard, makeLabelSprite, SPOTS, BASE } from './world.js';
+import {
+  createPlayer, posePlayer, createBar, createFood, createAnimal, animateAnimal, applyMutation, updateRainbow,
+} from './models.js';
+import { loadSave, writeSave, animalIncome, plotAnimals, totalIncome } from './save.js';
+import { loadRanking, submitRanking, topBy } from './ranking.js';
 
 const SLUG = 'feed-animals';
-const LANE_LEN = 170;
-const $ = (sel) => document.querySelector(sel);
+const FOOD_EMOJI = {
+  carrot: '🥕', apple: '🍎', banana: '🍌', cheese: '🧀', melon: '🍉', bread: '🍞', cake: '🍰', sushi: '🍣', steak: '🥩', starcandy: '⭐',
+};
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const money$ = (n) => '$' + fmt(n);
+const hexStr = (c) => '#' + new THREE.Color(c).getHexString();
+
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function lerpAngle(a, b, k) {
+  const d = ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+  return a + d * k;
+}
+function disposeObj(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+  });
+  obj.userData.materials?.forEach((m) => m.dispose());
+}
 
 if (requireHubLaunch(SLUG)) init();
 
 function init() {
-  /* ───────── 렌더러 / 씬 / 카메라 ───────── */
+  /* ───────── 렌더러 / 씬 / 조명 ───────── */
   const stage = $('#stage');
   const renderer = createRenderer(stage);
-  const quality = getQualityPreset();
-  applyQualityToRenderer(renderer, quality);
+  renderer.toneMapping = THREE.NoToneMapping; // 블록 스타일은 채도를 살린다
+  const qKey = getQualityPreset();
+  const Q = QUALITY_PRESETS[qKey];
+  applyQualityToRenderer(renderer, qKey);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fd8ff);
-  applyEnvironment(scene, renderer);
-  addDefaultLights(scene);
+  scene.background = new THREE.Color(ZONES[0].sky);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
 
-  // 그림자 영역을 필드 전체 근처로 넓힘 (기본값은 아주 좁음)
-  const key = scene.children.find((o) => o.isDirectionalLight);
-  if (key) {
-    const c = key.shadow.camera;
-    c.left = -40; c.right = 40; c.top = 40; c.bottom = -40;
-    c.updateProjectionMatrix();
-  }
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xb8c8ff, 1.9);
+  const sun = new THREE.DirectionalLight(0xfff4dd, 2.3);
+  sun.castShadow = Q.shadows;
+  sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+  sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 140;
+  sun.shadow.bias = -0.0006;
+  scene.add(hemi, sun, sun.target);
+  applyQualityToScene(scene, camera, qKey);
+  camera.far = Math.max(camera.far, 260);
+  camera.updateProjectionMatrix();
 
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
-  applyQualityToScene(scene, camera, quality);
-  if (scene.fog) scene.fog.color.set(0x9fd8ff); // 공용 안개 색이 어두워서 하늘색으로 맞춤
-
-  buildWorld(scene);
-
-  const player = buildPlayer();
-  scene.add(player);
+  const world = buildWorld(scene);
+  const boards = buildLeaderboards(world);
 
   /* ───────── 상태 ───────── */
-  const state = {
-    running: false,
-    money: 0,
-    totalEarned: 0,
-    income: 0,            // 초당 수익 합
-    maxDist: 0,
-    powerLevel: 0,
-    foodIndex: 0,
-    owned: new Set(['carrot']),
-    timeLeft: ROUND_SECONDS,
-    throws: 0,
+  const save = loadSave();
+  if (!save.name) save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
+
+  const S = {
+    mode: 'walk', t: 0, ui: false,
+    meterT: 0, meterV: 0, bonus: 0, dist: 0,
+    food: null, landX: 0, fT: 0, fDur: 1, apex: 10,
+    catch: null, lastZone: 0, bannerT: 0,
+    rep: 0, repT: 0, nextBonus: 5, bonusLife: 0,
+    luck: 1,
   };
+  let incomeCache = null;
+  const invalidate = () => { incomeCache = null; };
 
-  const projectiles = []; // 날아가는 먹이
-  const pending = [];     // 떨어진 뒤 포획 연출 중인 동물
-  const placed = [];      // 유치된 동물 (수익 발생)
+  const player = createPlayer();
+  player.position.copy(SPOTS.spawn);
+  scene.add(player);
+  const bar = createBar(BARS[save.bar].color);
+  bar.position.copy(SPOTS.bar);
+  scene.add(bar);
 
-  let charging = false;
-  let chargeT = 0;
-  let focusX = 0;
-  let focusTarget = 0;
+  const keys = new Set();
+  const cam = { yaw: Math.PI, pitch: 0.4, dist: 15 };
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
+  let camInit = false;
 
-  /* ───────── 재사용 지오메트리 ───────── */
-  const foodGeo = new THREE.SphereGeometry(0.2, 16, 12);
-  const foodMats = new Map();
-  const foodMat = (color) => {
-    if (!foodMats.has(color)) foodMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
-    return foodMats.get(color);
-  };
-
-  /* ───────── HUD / 상점 ───────── */
-  const hudMoney = $('#money');
-  const hudTime = $('#time');
-  const hudDist = $('#dist');
-  const hudZone = $('#zone');
-  const chargeBar = $('#chargeBar');
-  const shopEl = $('#shop');
-  const upgradeBtn = $('#upgrade');
-  const logEl = $('#log');
-
-  function log(msg) {
-    const line = document.createElement('div');
-    line.textContent = msg;
-    logEl.prepend(line);
-    while (logEl.childElementCount > 5) logEl.lastElementChild.remove();
+  /* ───────── HUD / 알림 ───────── */
+  function toast(msg) {
+    const d = h('div', 'toast', msg);
+    $('#toasts').appendChild(d);
+    setTimeout(() => d.remove(), 3000);
   }
-
-  function renderShop() {
-    shopEl.innerHTML = '';
-    FOODS.forEach((f, i) => {
-      const btn = document.createElement('button');
-      const owned = state.owned.has(f.id);
-      btn.className = 'food' + (i === state.foodIndex ? ' sel' : '');
-      btn.textContent = `${i + 1}. ${f.name}` + (owned ? '' : ` (${f.price.toLocaleString()})`);
-      btn.addEventListener('click', () => onFoodButton(i));
-      shopEl.appendChild(btn);
-    });
-    upgradeBtn.textContent = `던지는 힘 강화 Lv.${state.powerLevel} → 💰${upgradeCost(state.powerLevel).toLocaleString()}`;
+  const _v = new THREE.Vector3();
+  function floater(text, worldPos, color = '#6fd8ff') {
+    _v.copy(worldPos).project(camera);
+    const d = h('div', 'floater outline', text);
+    d.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
+    d.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+    d.style.color = color;
+    $('#floaters').appendChild(d);
+    setTimeout(() => d.remove(), 1100);
   }
+  function setMode(m) {
+    S.mode = m;
+    S.t = 0;
+    $('#meter').hidden = m !== 'aim';
+    $('#luck').hidden = !['aim', 'throw', 'flight'].includes(m);
+    if (!['flight', 'land'].includes(m)) $('#zoneBanner').hidden = true;
+  }
+  const luckOf = () => 1 + Math.max(0, FOODS.findIndex((f) => f.id === save.food)) * 0.5;
 
-  function onFoodButton(i) {
-    const f = FOODS[i];
-    if (!state.owned.has(f.id)) {
-      if (state.money < f.price) return log(`💰 ${f.name} 구매 금액이 부족합니다`);
-      state.money -= f.price;
-      state.owned.add(f.id);
-      log(`🛒 ${f.name} 구매`);
+  /* ───────── 저장 / 랭킹 ───────── */
+  const fmtFor = { earned: (v) => money$(v), level: (v) => fmt(v), bestDist: (v) => fmt(v) + 'm' };
+  function refreshBoards() {
+    const list = loadRanking();
+    boards.forEach((b) => drawLeaderboard(b, topBy(list, b.key), fmtFor[b.key]));
+  }
+  function persist() {
+    writeSave(save);
+    submitRanking({ name: save.name, earned: save.earned, level: save.level, bestDist: save.bestDist });
+    refreshBoards();
+  }
+  setInterval(persist, 10000);
+  addEventListener('beforeunload', () => writeSave(save));
+
+  // 오프라인 수익
+  {
+    const inc = totalIncome(save);
+    const sec = Math.min(OFFLINE_CAP_SEC, (Date.now() - save.lastSeen) / 1000);
+    if (sec > 30 && inc > 0) {
+      const g = inc * sec;
+      save.money += g;
+      save.earned += g;
+      setTimeout(() => toast(`💤 오프라인 수익 +${money$(g)}`), 800);
     }
-    state.foodIndex = i;
-    renderShop();
   }
 
-  upgradeBtn.addEventListener('click', () => {
-    const cost = upgradeCost(state.powerLevel);
-    if (state.money < cost) return log('💰 돈이 부족합니다');
-    state.money -= cost;
-    state.powerLevel += 1;
-    log(`💪 던지는 힘 Lv.${state.powerLevel}`);
-    renderShop();
+  /* ───────── 우리(기지)의 동물 ───────── */
+  const pen = new Map();
+  const P = SPOTS.pen;
+  function penBounds(scale) {
+    const m = 2 + scale * 0.9;
+    return {
+      x0: P.cx - P.w / 2 + m, x1: P.cx + P.w / 2 - m,
+      z0: P.cz - P.d / 2 + m, z1: P.cz + P.d / 2 - m,
+    };
+  }
+  function animalTitle(a) {
+    const def = animalById[a.id];
+    return [MUTATIONS[a.mut].name, a.size ? SIZES[a.size].name : '', def.name].filter(Boolean).join(' ');
+  }
+  function makeAnimalMesh(a) {
+    const def = animalById[a.id];
+    const obj = createAnimal(def);
+    applyMutation(obj, MUTATIONS[a.mut]);
+    obj.scale.setScalar(SIZES[a.size].scale);
+    return obj;
+  }
+  function spawnPenAnimal(a) {
+    const obj = makeAnimalMesh(a);
+    const s = SIZES[a.size].scale;
+    const b = penBounds(s);
+    obj.position.set(rand(b.x0, b.x1), 0, rand(b.z0, b.z1));
+    const label = makeLabelSprite(animalTitle(a), {
+      size: 30, color: '#ffffff', stroke: '#1b1f2a', sub: `${money$(animalIncome(a))}/s`, subColor: '#7dff7a',
+    });
+    label.position.y = obj.userData.height + 0.9;
+    label.scale.multiplyScalar(1 / s);
+    obj.add(label);
+    scene.add(obj);
+    pen.set(a.uid, { obj, s, target: null, wait: rand(0, 2), ry: rand(0, 6.28), phase: rand(0, 6) });
+  }
+  function syncPen() {
+    const placed = plotAnimals(save);
+    const ids = new Set(placed.map((a) => a.uid));
+    for (const [uid, p] of pen) {
+      if (!ids.has(uid)) { scene.remove(p.obj); disposeObj(p.obj); pen.delete(uid); }
+    }
+    for (const a of placed) if (!pen.has(a.uid)) spawnPenAnimal(a);
+  }
+  function updatePen(dt, time) {
+    for (const p of pen.values()) {
+      let moving = false;
+      if (p.wait > 0) {
+        p.wait -= dt;
+      } else {
+        if (!p.target) {
+          const b = penBounds(p.s);
+          p.target = new THREE.Vector3(rand(b.x0, b.x1), 0, rand(b.z0, b.z1));
+        }
+        const dx = p.target.x - p.obj.position.x;
+        const dz = p.target.z - p.obj.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.3) { p.target = null; p.wait = rand(1, 4); } else {
+          const sp = 2.2 * dt;
+          p.obj.position.x += (dx / d) * sp;
+          p.obj.position.z += (dz / d) * sp;
+          p.ry = lerpAngle(p.ry, Math.atan2(-dz, dx), 0.15);
+          moving = true;
+        }
+      }
+      p.obj.rotation.y = p.ry;
+      animateAnimal(p.obj, time + p.phase, moving);
+      updateRainbow(p.obj, time);
+    }
+  }
+
+  /* ───────── 상호작용 지점 ───────── */
+  const SPOT_LIST = [
+    { id: 'throw', pos: SPOTS.throwPad, r: 4, label: '먹이 던지기', act: () => enterAim() },
+    { id: 'bar', pos: SPOTS.bar, r: 4.5, label: '철봉 훈련', act: () => enterTrain() },
+    { id: 'shop', pos: SPOTS.shop, r: 5, label: '먹이 상점', act: () => openShop() },
+    { id: 'sell', pos: SPOTS.sell, r: 5, label: '동물 판매', act: () => openAnimals() },
+  ];
+  let nearSpot = null;
+  function findNearSpot() {
+    let best = null;
+    let bd = 1e9;
+    for (const s of SPOT_LIST) {
+      const d = Math.hypot(player.position.x - s.pos.x, player.position.z - s.pos.z);
+      if (d < s.r && d < bd) { best = s; bd = d; }
+    }
+    return best;
+  }
+
+  /* ───────── 걷기 ───────── */
+  function updateWalk(dt, time) {
+    let fwd = 0;
+    let right = 0;
+    if (!S.ui) {
+      if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
+    }
+    const fx = -Math.cos(cam.yaw), fz = -Math.sin(cam.yaw);
+    const rx = Math.sin(cam.yaw), rz = -Math.cos(cam.yaw);
+    let dx = fx * fwd + rx * right;
+    let dz = fz * fwd + rz * right;
+    const len = Math.hypot(dx, dz);
+    let speed = 0;
+    if (len > 0) {
+      dx /= len; dz /= len;
+      speed = 9;
+      player.position.x = clamp(player.position.x + dx * speed * dt, BASE.minX + 1.5, BASE.maxX - 1.5);
+      player.position.z = clamp(player.position.z + dz * speed * dt, BASE.minZ + 2, BASE.maxZ - 2);
+      player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(-dz, dx), 0.25);
+    }
+    posePlayer(player, 'walk', time, speed);
+  }
+
+  /* ───────── 훈련 ───────── */
+  function addXp(n) {
+    save.xp += n;
+    let up = 0;
+    for (let need = xpForNext(save.level); save.xp >= need; need = xpForNext(save.level)) {
+      save.xp -= need;
+      save.level += 1;
+      up += 1;
+    }
+    if (up) floater(`💪 레벨 ${save.level}!`, player.position.clone().add(new THREE.Vector3(0, 5.5, 0)), '#7dff7a');
+  }
+  function enterTrain() {
+    if (S.mode !== 'walk') return;
+    setMode('train');
+    player.position.set(SPOTS.bar.x, 0, SPOTS.bar.z);
+    player.rotation.y = 0;
+    S.repT = 0; S.rep = 0; S.nextBonus = rand(...TRAIN.bonusEvery); S.bonusLife = 0;
+    $('#trainBar').hidden = false;
+    $('#prompt').hidden = true;
+  }
+  function exitTrain() {
+    if (S.mode !== 'train') return;
+    player.position.set(SPOTS.bar.x + 3.5, 0, SPOTS.bar.z - 4.5);
+    setMode('walk');
+    $('#trainBar').hidden = true;
+    $('#bonusBtn').hidden = true;
+    persist();
+  }
+  function updateTrain(dt) {
+    const xp = BARS[save.bar].xp;
+    S.repT += dt;
+    while (S.repT >= TRAIN.repInterval) {
+      S.repT -= TRAIN.repInterval;
+      S.rep += 1;
+      addXp(xp);
+      floater(`+${fmt(xp)}`, player.position.clone().add(new THREE.Vector3(0, 4.2, 0)));
+    }
+    posePlayer(player, 'hang', S.t);
+    const btn = $('#bonusBtn');
+    if (btn.hidden) {
+      S.nextBonus -= dt;
+      if (S.nextBonus <= 0) {
+        btn.style.left = `${rand(0.28, 0.66) * innerWidth}px`;
+        btn.style.top = `${rand(0.28, 0.58) * innerHeight}px`;
+        btn.hidden = false;
+        S.bonusLife = 2.6;
+      }
+    } else {
+      S.bonusLife -= dt;
+      if (S.bonusLife <= 0) { btn.hidden = true; S.nextBonus = rand(...TRAIN.bonusEvery); }
+    }
+    $('#trainInfo').textContent = `🏋️ 훈련 중 · 반복당 +${fmt(xp)} 경험치`;
+  }
+  $('#bonusBtn').addEventListener('click', () => {
+    if (S.mode !== 'train') return;
+    const xp = BARS[save.bar].xp * TRAIN.bonusReps;
+    addXp(xp);
+    floater(`⚡ +${fmt(xp)}`, player.position.clone().add(new THREE.Vector3(0, 5, 0)), '#ffe34a');
+    $('#bonusBtn').hidden = true;
+    S.nextBonus = rand(...TRAIN.bonusEvery);
   });
+  $('#stopTrain').addEventListener('click', exitTrain);
+
+  /* ───────── 던지기 ───────── */
+  function enterAim() {
+    if (S.mode !== 'walk') return;
+    setMode('aim');
+    player.position.set(SPOTS.throwPad.x, 0, 0);
+    player.rotation.y = 0;
+    S.meterT = 0; S.meterV = 0;
+    S.luck = luckOf();
+    $('#luckVal').textContent = `${S.luck.toFixed(2)}X`;
+    $('#meterVal').textContent = '+0';
+    $('#prompt').hidden = true;
+  }
+  function cancelAim() {
+    if (S.mode !== 'aim') return;
+    player.position.set(SPOTS.throwPad.x - 4, 0, 0);
+    setMode('walk');
+  }
+  function updateAim(dt) {
+    if (S.t > 0.35) S.meterT += dt;
+    const p = (S.meterT / THROW.meterPeriod) % 2;
+    S.meterV = p < 1 ? p : 2 - p;
+    $('#meterFill').style.height = `${S.meterV * 100}%`;
+    $('#meterVal').textContent = `+${Math.round(S.meterV * THROW.meterMax)}`;
+    posePlayer(player, 'aim', S.t);
+  }
+  function stopMeter() {
+    if (S.mode !== 'aim' || S.t < 0.35) return;
+    S.bonus = Math.round(S.meterV * THROW.meterMax);
+    S.dist = throwDistance(save.level + S.bonus);
+    const pop = $('#powerPop');
+    pop.textContent = `+${S.bonus} 파워`;
+    pop.hidden = true; void pop.offsetWidth; pop.hidden = false;
+    setMode('throw');
+    $('#luck').hidden = false;
+  }
+  function launch() {
+    const mesh = createFood(save.food);
+    mesh.scale.setScalar(2.2);
+    const x0 = SPOTS.throwPad.x + 1;
+    mesh.position.set(x0, 2.6, 0);
+    scene.add(mesh);
+    S.food = { mesh, x0 };
+    S.landX = Math.max(S.dist, 3);
+    S.fDur = clamp(1.6 + Math.sqrt(S.landX) * 0.12, 1.8, 6.5);
+    S.apex = clamp(S.landX * 0.25, 5, 60);
+    S.fT = 0;
+    S.lastZone = 0;
+    S.bannerT = 2.4;
+    showBanner(0);
+    setMode('flight');
+  }
+  function showBanner(zi) {
+    $('#zoneName').textContent = `${ZONES[zi].name} ${ZONES[zi].icon}`;
+    $('#zoneBanner').hidden = false;
+    S.bannerT = 2.4;
+  }
+  function updateFlight(dt) {
+    S.fT += dt * (keys.has('Space') ? 2.5 : 1);
+    const u = Math.min(1, S.fT / S.fDur);
+    const e = 1 - (1 - u) ** 1.6;
+    const m = S.food.mesh;
+    m.position.x = S.food.x0 + (S.landX - S.food.x0) * e;
+    m.position.y = 2.6 + S.apex * 4 * u * (1 - u);
+    m.rotation.z -= dt * 10;
+    m.rotation.y += dt * 4;
+    const zi = zoneIndexAt(m.position.x);
+    if (zi !== S.lastZone) { S.lastZone = zi; showBanner(zi); }
+    if (u >= 1) land();
+  }
+  function land() {
+    S.food.mesh.position.set(S.landX, 0.4, 0);
+    S.food.mesh.rotation.set(0, 0, 0);
+    save.bestDist = Math.max(save.bestDist, Math.floor(S.landX));
+    setMode('land');
+    $('#luck').hidden = true;
+  }
+
+  /* ───────── 포획 ───────── */
+  function rollCatch(dist, foodIdx, luck) {
+    const zi = zoneIndexAt(dist);
+    const depth = depthInZone(dist);
+    const target = clamp((foodIdx - zi * 0.8) * 0.8, 0, 3);
+    const w = [0, 1, 2, 3].map((r) => (depth < r * 0.22 ? 0 : Math.exp(-((r - target) ** 2) / 0.9)));
+    w[0] = Math.max(w[0], 1e-4);
+    let x = Math.random() * w.reduce((s, v) => s + v, 0);
+    let rank = 0;
+    for (let i = 0; i < 4; i++) { x -= w[i]; if (x <= 0) { rank = i; break; } }
+    const def = ANIMALS.find((a) => a.zone === zi && a.rank === rank);
+    let size = 0;
+    for (let i = SIZES.length - 1; i >= 1; i--) if (Math.random() < SIZES[i].chance * luck) { size = i; break; }
+    let mut = 0;
+    for (let i = MUTATIONS.length - 1; i >= 1; i--) if (Math.random() < MUTATIONS[i].chance * luck) { mut = i; break; }
+    return { def, size, mut, zi, rank };
+  }
+  function startCatch() {
+    const r = rollCatch(S.landX, FOODS.findIndex((f) => f.id === save.food), S.luck);
+    const a = { id: r.def.id, size: r.size, mut: r.mut };
+    const obj = makeAnimalMesh(a);
+    const startX = S.landX + 26;
+    obj.position.set(startX, 0, rand(-3, 3));
+    obj.rotation.y = Math.PI;
+    scene.add(obj);
+    S.catch = { ...r, a, obj, startX, scale: SIZES[r.size].scale, h: obj.userData.height * SIZES[r.size].scale, shown: false };
+    setMode('catch');
+  }
+  function updateCatch(dt, time) {
+    const c = S.catch;
+    const t = S.t;
+    const foodS = 2.2;
+    if (t < 1.5) {
+      const k = 1 - (1 - t / 1.5) ** 2;
+      c.obj.position.x = c.startX + (S.landX + 1.8 * c.scale - c.startX) * k;
+      c.obj.rotation.y = Math.PI;
+      animateAnimal(c.obj, time, true);
+    } else if (t < 2.5) {
+      c.obj.position.y = Math.abs(Math.sin((t - 1.5) * 14)) * 0.15 * c.scale;
+      S.food.mesh.scale.setScalar(Math.max(0.01, foodS * (1 - (t - 1.5))));
+      animateAnimal(c.obj, time, false);
+    } else if (!c.shown) {
+      c.shown = true;
+      c.obj.position.y = 0;
+      showCard();
+      setMode('card');
+      S.catch = c;
+    }
+    updateRainbow(c.obj, time);
+  }
+  function showCard() {
+    const c = S.catch;
+    const def = c.def;
+    const isNew = !save.discovered[def.id];
+    const inc = animalIncome(c.a);
+    $('#catchRarity').textContent = RARITIES[def.rank].name;
+    $('#catchRarity').style.color = RARITIES[def.rank].color;
+    $('#catchName').textContent = def.name;
+    const tags = $('#catchTags');
+    tags.replaceChildren();
+    const addTag = (txt, bg) => { const t = h('span', 'tag', txt); t.style.background = bg; tags.appendChild(t); };
+    if (isNew) addTag('✨ 새로운 동물!', '#7dff7a');
+    if (c.size) addTag(SIZES[c.size].name, '#ffd23f');
+    if (c.mut) addTag(MUTATIONS[c.mut].name, c.mut === 5 ? 'linear-gradient(90deg,#ff5a5a,#ffd23f,#4fd84a,#4fb3ff,#b46bff)' : hexStr(MUTATIONS[c.mut].color));
+    $('#catchIncome').textContent = `${money$(inc)}/s`;
+    const odds = [];
+    if (c.size) odds.push(`크기 1/${fmt(Math.round(1 / (SIZES[c.size].chance * S.luck)))}`);
+    if (c.mut) odds.push(`변이 1/${fmt(Math.round(1 / (MUTATIONS[c.mut].chance * S.luck)))}`);
+    $('#catchOdds').textContent = `${ZONES[c.zi].name} · 행운 ${S.luck.toFixed(2)}X${odds.length ? ' · ' + odds.join(' · ') : ''}`;
+    $('#catchCard').hidden = false;
+  }
+  function confirmCatch() {
+    if (S.mode !== 'card') return;
+    const c = S.catch;
+    save.animals.push({ uid: save.nextUid++, id: c.a.id, size: c.a.size, mut: c.a.mut });
+    save.discovered[c.a.id] = true;
+    scene.remove(c.obj); disposeObj(c.obj);
+    scene.remove(S.food.mesh); disposeObj(S.food.mesh);
+    S.catch = null; S.food = null;
+    $('#catchCard').hidden = true;
+    player.position.set(SPOTS.throwPad.x - 4, 0, 0);
+    player.rotation.y = 0;
+    setMode('walk');
+    invalidate(); syncPen(); persist();
+  }
+  $('#catchOk').addEventListener('click', confirmCatch);
+
+  /* ───────── 창(패널) ───────── */
+  const modal = $('#modal');
+  let panel = null;
+  function openPanel(def) {
+    if (!['walk', 'train'].includes(S.mode)) return;
+    panel = { ...def, tab: def.tabs?.[0]?.id };
+    modal.hidden = false;
+    S.ui = true;
+    renderPanel();
+  }
+  function closePanel() {
+    panel = null;
+    modal.hidden = true;
+    S.ui = false;
+    persist();
+  }
+  function renderPanel() {
+    if (!panel) return;
+    $('#panelTitle').textContent = typeof panel.title === 'function' ? panel.title() : panel.title;
+    const tabsEl = $('#panelTabs');
+    tabsEl.replaceChildren();
+    (panel.tabs || []).forEach((t) => {
+      const b = h('button', t.id === panel.tab ? 'on' : '', t.label);
+      b.onclick = () => { panel.tab = t.id; renderPanel(); };
+      tabsEl.appendChild(b);
+    });
+    $('#panelBody').replaceChildren(...panel.render(panel.tab));
+  }
+  $('#panelClose').addEventListener('click', closePanel);
+  modal.addEventListener('pointerdown', (e) => { if (e.target === modal) closePanel(); });
+
+  function mkRow({ emo, color, title, sub, tag, btn }) {
+    const r = h('div', 'row');
+    if (color != null) {
+      const sw = h('div', 'swatch');
+      sw.style.background = hexStr(color);
+      r.append(sw);
+    } else r.append(h('div', 'emo', emo || ''));
+    const info = h('div', 'info');
+    const t = h('div', 't', title);
+    if (tag) t.append(h('span', 'badge' + (tag.gray ? ' gray' : ''), tag.text));
+    info.append(t, h('div', 's', sub || ''));
+    r.append(info);
+    if (btn) {
+      const b = h('button', 'chunky ' + (btn.cls || ''), btn.text);
+      b.disabled = !!btn.disabled;
+      b.onclick = btn.onClick;
+      r.append(b);
+    }
+    return r;
+  }
+
+  function buyFood(i) {
+    const f = FOODS[i];
+    if (save.foods.includes(f.id)) { save.food = f.id; renderPanel(); return; }
+    if (save.money < f.price) return toast('💸 돈이 부족해요');
+    save.money -= f.price;
+    save.foods.push(f.id);
+    save.food = f.id;
+    toast(`${FOOD_EMOJI[f.id]} ${f.name} 구매!`);
+    renderPanel(); persist();
+  }
+  function buyBar(i) {
+    const b = BARS[i];
+    if (i !== save.bar + 1) return;
+    if (save.money < b.price) return toast('💸 돈이 부족해요');
+    save.money -= b.price;
+    save.bar = i;
+    bar.userData.mat.color.set(b.color);
+    toast(`🏋️ ${b.name} 구매! 반복당 경험치 +${fmt(b.xp)}`);
+    renderPanel(); persist();
+  }
+  function buyPlot() {
+    const cost = plotUpgradeCost(save.slots);
+    if (save.slots >= PLOT.maxSlots) return;
+    if (save.money < cost) return toast('💸 돈이 부족해요');
+    save.money -= cost;
+    save.slots += PLOT.slotsPerUpgrade;
+    invalidate(); syncPen();
+    toast(`🏡 기지 확장! 동물 칸 ${save.slots}개`);
+    renderPanel(); persist();
+  }
+  function openShop() {
+    openPanel({
+      title: () => `🧺 상점  ${money$(save.money)}`,
+      tabs: [{ id: 'food', label: '먹이' }, { id: 'bar', label: '철봉' }, { id: 'plot', label: '기지' }],
+      render(tab) {
+        if (tab === 'food') {
+          return FOODS.map((f, i) => {
+            const owned = save.foods.includes(f.id);
+            const eq = save.food === f.id;
+            return mkRow({
+              emo: FOOD_EMOJI[f.id],
+              title: f.name,
+              sub: `행운 ${(1 + i * 0.5).toFixed(1)}X · 높은 등급일수록 희귀한 동물이 다가와요`,
+              tag: eq ? { text: '장착중' } : null,
+              btn: eq ? { text: '장착중', cls: 'gray', disabled: true }
+                : owned ? { text: '장착', cls: 'green', onClick: () => buyFood(i) }
+                  : { text: money$(f.price), onClick: () => buyFood(i), disabled: save.money < f.price },
+            });
+          });
+        }
+        if (tab === 'bar') {
+          return BARS.map((b, i) => {
+            const owned = i <= save.bar;
+            return mkRow({
+              color: b.color,
+              title: b.name,
+              sub: `반복당 경험치 +${fmt(b.xp)}`,
+              tag: i === save.bar ? { text: '사용중' } : null,
+              btn: owned ? { text: '보유', cls: 'gray', disabled: true }
+                : i === save.bar + 1 ? { text: money$(b.price), onClick: () => buyBar(i), disabled: save.money < b.price }
+                  : { text: '🔒', cls: 'gray', disabled: true },
+            });
+          });
+        }
+        const full = save.slots >= PLOT.maxSlots;
+        return [
+          mkRow({
+            emo: '🏡',
+            title: `기지 확장 (${save.slots}칸 → ${full ? save.slots : save.slots + PLOT.slotsPerUpgrade}칸)`,
+            sub: '수익이 가장 높은 동물부터 자동으로 기지에 배치돼요.',
+            btn: full ? { text: '최대', cls: 'gray', disabled: true }
+              : { text: money$(plotUpgradeCost(save.slots)), onClick: buyPlot, disabled: save.money < plotUpgradeCost(save.slots) },
+          }),
+        ];
+      },
+    });
+  }
+
+  function sellAnimal(uid) {
+    const i = save.animals.findIndex((a) => a.uid === uid);
+    if (i < 0) return;
+    const a = save.animals[i];
+    const price = animalIncome(a) * SELL_MULT;
+    if ((a.mut > 0 || a.size >= 2) && !confirm(`${animalTitle(a)}을(를) ${money$(price)}에 판매할까요?`)) return;
+    save.money += price;
+    save.animals.splice(i, 1);
+    invalidate(); syncPen();
+    toast(`💰 ${animalTitle(a)} 판매 +${money$(price)}`);
+    renderPanel(); persist();
+  }
+  function sellUnplaced() {
+    const placed = new Set(plotAnimals(save).map((a) => a.uid));
+    const rest = save.animals.filter((a) => !placed.has(a.uid));
+    if (!rest.length) return;
+    const total = rest.reduce((s, a) => s + animalIncome(a) * SELL_MULT, 0);
+    if (!confirm(`기지 밖 동물 ${rest.length}마리를 ${money$(total)}에 판매할까요?`)) return;
+    save.money += total;
+    save.animals = save.animals.filter((a) => placed.has(a.uid));
+    invalidate(); syncPen();
+    toast(`💰 ${rest.length}마리 판매 +${money$(total)}`);
+    renderPanel(); persist();
+  }
+  function openAnimals() {
+    openPanel({
+      title: () => `🐾 동물 (${save.animals.length}마리)`,
+      render() {
+        const placed = plotAnimals(save);
+        const placedSet = new Set(placed.map((a) => a.uid));
+        const out = [];
+        out.push(mkRow({
+          emo: '🏡',
+          title: `기지 ${placed.length}/${save.slots}칸 · ${money$(totalIncome(save))}/s`,
+          sub: '수익이 높은 동물이 자동으로 기지에 배치됩니다. 판매가는 초당 수익의 20배.',
+          btn: { text: '기지 밖 모두 판매', cls: 'red', onClick: sellUnplaced, disabled: save.animals.length <= placed.length },
+        }));
+        const sorted = [...save.animals].sort((a, b) => animalIncome(b) - animalIncome(a)).slice(0, 150);
+        if (!sorted.length) out.push(h('div', 'note', '아직 동물이 없어요. 먹이를 던져서 동물을 불러 보세요!'));
+        sorted.forEach((a) => {
+          const def = animalById[a.id];
+          const inc = animalIncome(a);
+          out.push(mkRow({
+            color: def.color,
+            title: animalTitle(a),
+            sub: `${RARITIES[def.rank].name} · ${money$(inc)}/s · 판매 ${money$(inc * SELL_MULT)}`,
+            tag: placedSet.has(a.uid) ? { text: '기지' } : { text: '보관', gray: true },
+            btn: { text: '판매', cls: 'red', onClick: () => sellAnimal(a.uid) },
+          }));
+        });
+        return out;
+      },
+    });
+  }
+  function openIndex() {
+    openPanel({
+      title: '📘 동물 인덱스',
+      render() {
+        const out = [];
+        ZONES.forEach((z, zi) => {
+          const list = ANIMALS.filter((a) => a.zone === zi);
+          const got = list.filter((a) => save.discovered[a.id]).length;
+          const head = h('div', 'zoneHead');
+          head.append(h('span', '', `${z.icon} ${z.name}  ${got}/${list.length}`));
+          if (got === list.length) {
+            const done = save.rewarded.includes(zi);
+            const reward = indexReward(zi);
+            const b = h('button', 'chunky ' + (done ? 'gray' : 'green'), done ? '보상 받음' : `보상 ${money$(reward)}`);
+            b.disabled = done;
+            b.onclick = () => {
+              save.rewarded.push(zi);
+              save.money += reward;
+              toast(`📘 ${z.name} 완성! +${money$(reward)}`);
+              renderPanel(); persist();
+            };
+            head.append(b);
+          }
+          const grid = h('div', 'grid4');
+          list.forEach((a) => {
+            const ok = save.discovered[a.id];
+            const c = h('div', 'idx' + (ok ? '' : ' unk'));
+            const sw = h('div', 'swatch');
+            sw.style.background = ok ? hexStr(a.color) : '#1b2438';
+            c.append(sw, h('div', '', ok ? a.name : '???'));
+            c.append(h('div', 'note', ok ? RARITIES[a.rank].name : ''));
+            grid.append(c);
+          });
+          out.push(head, grid);
+        });
+        return out;
+      },
+    });
+  }
+  function openSettings() {
+    openPanel({
+      title: '⚙️ 설정',
+      render() {
+        const out = [];
+        const nameRow = h('div', 'field');
+        const input = h('input');
+        input.value = save.name;
+        input.maxLength = 12;
+        input.placeholder = '닉네임 (12자 이내)';
+        const ok = h('button', 'chunky green', '저장');
+        ok.onclick = () => {
+          const n = input.value.trim().slice(0, 12);
+          if (!n) return;
+          save.name = n;
+          toast(`닉네임: ${n}`);
+          persist();
+        };
+        nameRow.append(input, ok);
+        out.push(h('div', 'zoneHead', '닉네임 (랭킹에 표시)'), nameRow);
+        out.push(h('div', 'zoneHead', '그래픽 품질'));
+        Object.entries(QUALITY_PRESETS).forEach(([key, q]) => {
+          out.push(mkRow({
+            emo: key === 'high' ? '✨' : '⚡',
+            title: q.name,
+            sub: key === 'high' ? '그림자·넓은 시야. 해상도는 그대로.' : '저사양용. 그림자 끄고 시야 거리를 줄여요. 해상도는 그대로.',
+            tag: key === qKey ? { text: '사용중' } : null,
+            btn: key === qKey ? { text: '사용중', cls: 'gray', disabled: true } : { text: '적용 (새로고침)', onClick: () => { setQualityPreset(key); writeSave(save); location.reload(); } },
+          }));
+        });
+        const reset = h('button', 'chunky red', '진행 초기화');
+        reset.onclick = () => {
+          if (confirm('모든 진행 상황을 삭제할까요? 되돌릴 수 없습니다.')) {
+            localStorage.removeItem('rift:feed-animals:save');
+            location.reload();
+          }
+        };
+        out.push(h('div', 'zoneHead', '데이터'), reset);
+        out.push(h('div', 'note', '진행 상황과 랭킹은 이 브라우저에만 저장됩니다. (서버 랭킹은 추후 추가)'));
+        return out;
+      },
+    });
+  }
+  $('#btnShop').addEventListener('click', openShop);
+  $('#btnAnimals').addEventListener('click', openAnimals);
+  $('#btnIndex').addEventListener('click', openIndex);
+  $('#btnSettings').addEventListener('click', openSettings);
 
   /* ───────── 입력 ───────── */
-  function startCharge() {
-    if (!state.running || charging) return;
-    charging = true;
-    chargeT = 0;
+  function interact() {
+    if (panel) return;
+    if (S.mode === 'walk') nearSpot?.act();
+    else if (S.mode === 'train') exitTrain();
+    else if (S.mode === 'card') confirmCatch();
+    else if (S.mode === 'aim') stopMeter();
   }
-  function releaseCharge() {
-    if (!charging) return;
-    charging = false;
-    const c = Math.min(1, chargeT / THROW.chargeTime);
-    chargeT = 0;
-    throwFood(c);
-  }
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (!e.repeat) startCharge();
-    }
-    const n = /^Digit([1-6])$/.exec(e.code);
-    if (n) onFoodButton(Number(n[1]) - 1);
-  });
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') {
-      e.preventDefault();
-      releaseCharge();
-    }
-  });
-  renderer.domElement.addEventListener('pointerdown', startCharge);
-  window.addEventListener('pointerup', releaseCharge);
-
-  /* ───────── 던지기 / 착지 / 포획 ───────── */
-  function throwFood(charge) {
-    const food = FOODS[state.foodIndex];
-    const speed = (THROW.baseSpeed + THROW.speedPerLevel * state.powerLevel)
-      * (THROW.minFactor + (1 - THROW.minFactor) * charge);
-    const vel = new THREE.Vector3(
-      speed * Math.cos(THROW.angle),
-      speed * Math.sin(THROW.angle),
-      0,
-    );
-    const mesh = new THREE.Mesh(foodGeo, foodMat(food.color));
-    mesh.castShadow = true;
-    const pos = new THREE.Vector3(0.8, 1.5, 0);
-    mesh.position.copy(pos);
-    scene.add(mesh);
-    projectiles.push({ mesh, pos, vel, food });
-    state.throws += 1;
-    focusTarget = 0;
-  }
-
-  function updateProjectiles(dt) {
-    for (let i = projectiles.length - 1; i >= 0; i--) {
-      const p = projectiles[i];
-      p.vel.y -= GRAVITY * dt;
-      p.pos.addScaledVector(p.vel, dt);
-      p.mesh.position.copy(p.pos);
-      p.mesh.rotation.z -= dt * 8;
-      focusTarget = Math.max(0, p.pos.x);
-
-      if (p.pos.y <= 0.2) {
-        scene.remove(p.mesh);
-        projectiles.splice(i, 1);
-        land(p.pos.x, p.food);
-      }
-    }
-  }
-
-  function land(x, food) {
-    const dist = Math.max(0, Math.round(x));
-    state.maxDist = Math.max(state.maxDist, dist);
-    focusTarget = x;
-    const zi = zoneIndexAt(x);
-    const pool = ANIMALS.filter((a) => a.minZone <= zi);
-    const target = Math.min(5, food.tier + zi);
-    const weights = pool.map((a) => 1 / ((Math.abs(a.tier - target) + 1) ** 2));
-    const def = pickWeighted(pool, weights);
-
-    const obj = createAnimalMesh(def);
-    obj.position.set(x, 0, (Math.random() - 0.5) * 4);
-    obj.scale.setScalar(0.01);
-    scene.add(obj);
-    pending.push({ obj, def, t: 0.8 });
-  }
-
-  function updatePending(dt) {
-    for (let i = pending.length - 1; i >= 0; i--) {
-      const p = pending[i];
-      p.t -= dt;
-      const k = Math.min(1, 1 - p.t / 0.8);
-      p.obj.scale.setScalar(Math.max(0.01, k));
-      if (p.t <= 0) {
-        pending.splice(i, 1);
-        placed.push({ obj: p.obj, def: p.def, phase: Math.random() * Math.PI * 2 });
-        state.income += p.def.income;
-        state.money += p.def.income * 5; // 포획 보너스
-        log(`🎉 ${p.def.name} 유치! +${p.def.income}/초`);
-      }
-    }
-  }
-
-  function updatePlaced(time) {
-    for (const a of placed) {
-      a.obj.position.y = Math.abs(Math.sin(time * 2.5 + a.phase)) * 0.12;
-    }
-  }
-
-  /* ───────── 라운드 ───────── */
-  function startRound() {
-    resetWorld();
-    Object.assign(state, {
-      running: true, money: 0, totalEarned: 0, income: 0, maxDist: 0,
-      powerLevel: 0, foodIndex: 0, owned: new Set(['carrot']),
-      timeLeft: ROUND_SECONDS, throws: 0,
-    });
-    logEl.innerHTML = '';
-    log('🥕 라운드 시작! 당근부터 던져 보세요');
-    renderShop();
-    hideOverlay();
-  }
-
-  function resetWorld() {
-    for (const p of projectiles) scene.remove(p.mesh);
-    for (const p of pending) scene.remove(p.obj);
-    for (const a of placed) scene.remove(a.obj);
-    projectiles.length = 0;
-    pending.length = 0;
-    placed.length = 0;
-    charging = false;
-    chargeT = 0;
-    focusX = 0;
-    focusTarget = 0;
-  }
-
-  function endRound() {
-    state.running = false;
-    charging = false;
-    const score = state.totalEarned;
-    showResult(score, state.maxDist);
-  }
-
-  /* ───────── 오버레이 (시작 / 결과 + 랭킹) ───────── */
-  const overlay = $('#overlay');
-  function hideOverlay() { overlay.hidden = true; }
-
-  function showResult(score, dist) {
-    overlay.hidden = false;
-    $('#panelStart').hidden = true;
-    $('#panelEnd').hidden = false;
-    $('#resultScore').textContent = `총 수익 ${Math.floor(score).toLocaleString()} · 최고 거리 ${dist}m`;
-    $('#nick').value = '';
-    $('#submitBtn').disabled = false;
-    renderRanking($('#rankingEnd'));
-  }
-
-  function showStart() {
-    overlay.hidden = false;
-    $('#panelStart').hidden = false;
-    $('#panelEnd').hidden = true;
-    renderRanking($('#rankingStart'));
-  }
-
-  function renderRanking(el) {
-    const list = loadRanking();
-    el.innerHTML = '';
-    if (!list.length) {
-      const empty = document.createElement('li');
-      empty.textContent = '아직 기록이 없습니다';
-      el.appendChild(empty);
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Escape') {
+      if (panel) closePanel();
+      else if (S.mode === 'aim') cancelAim();
+      else if (S.mode === 'train') exitTrain();
       return;
     }
-    list.forEach((r) => {
-      const li = document.createElement('li');
-      li.textContent = `${r.name} — ${r.score.toLocaleString()} (${r.dist}m)`;
-      el.appendChild(li);
-    });
-  }
-
-  $('#startBtn').addEventListener('click', startRound);
-  $('#restartBtn').addEventListener('click', startRound);
-  $('#submitBtn').addEventListener('click', () => {
-    submitRanking({
-      name: $('#nick').value,
-      score: state.totalEarned,
-      dist: state.maxDist,
-    });
-    $('#submitBtn').disabled = true;
-    renderRanking($('#rankingEnd'));
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    keys.add(e.code);
+    if (e.repeat) return;
+    if (e.code === 'KeyE' || e.code === 'Enter') interact();
+    if (e.code === 'Space') {
+      if (S.mode === 'aim') stopMeter();
+      else if (S.mode === 'card') confirmCatch();
+    }
   });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  $('#prompt').addEventListener('click', interact);
 
-  /* ───────── 카메라 / 루프 ───────── */
+  let drag = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (S.mode === 'aim') { stopMeter(); return; }
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointermove', (e) => {
+    if (!drag || !['walk', 'train'].includes(S.mode)) return;
+    cam.yaw -= (e.clientX - drag.x) * 0.006;
+    cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.005, 0.08, 1.35);
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointerup', () => { drag = null; });
+  renderer.domElement.addEventListener('wheel', (e) => {
+    cam.dist = clamp(cam.dist + e.deltaY * 0.01, 6, 28);
+  }, { passive: true });
+
+  /* ───────── 카메라 ───────── */
+  const tgt = new THREE.Vector3();
+  const dPos = new THREE.Vector3();
+  const dLook = new THREE.Vector3();
   function updateCamera(dt) {
-    focusX += (focusTarget - focusX) * Math.min(1, dt * 2);
-    camera.position.set(focusX - 10, 6.5, 11);
-    camera.lookAt(focusX + 6, 0.5, 0);
+    let rate = 6;
+    const pp = player.position;
+    switch (S.mode) {
+      case 'walk':
+      case 'train': {
+        tgt.set(pp.x, pp.y + 2.4, pp.z);
+        const d = S.mode === 'train' ? Math.min(cam.dist, 12) : cam.dist;
+        dPos.set(
+          tgt.x + Math.cos(cam.yaw) * Math.cos(cam.pitch) * d,
+          tgt.y + Math.sin(cam.pitch) * d,
+          tgt.z + Math.sin(cam.yaw) * Math.cos(cam.pitch) * d,
+        );
+        dLook.copy(tgt);
+        rate = 9;
+        break;
+      }
+      case 'aim':
+      case 'throw':
+        dPos.set(SPOTS.throwPad.x - 8.5, 5.6, 0);
+        dLook.set(SPOTS.throwPad.x + 45, 3.6, 0);
+        rate = 5;
+        break;
+      case 'flight': {
+        const f = S.food.mesh.position;
+        dPos.set(f.x - 10, f.y + 3.2, 0);
+        dLook.set(f.x + 16, f.y - 1.2, 0);
+        rate = 1000;
+        break;
+      }
+      case 'peek':
+      case 'land':
+      case 'catch':
+        dPos.set(S.landX - 13, 5.5, 9);
+        dLook.set(S.landX + 8, 1.4, 0);
+        rate = 3;
+        break;
+      case 'card': {
+        const o = S.catch.obj.position;
+        const k = Math.max(1, S.catch.scale * 0.9);
+        dPos.set(o.x - 6.5 * k, 2.6 + S.catch.h * 0.35, o.z + 7.5 * k);
+        // 카드가 화면 아래쪽을 덮으므로 동물이 위쪽에 보이도록 시선을 아래로 내린다
+        dLook.set(o.x, S.catch.h * 0.5 - 1.1 * k, o.z);
+        rate = 3.5;
+        break;
+      }
+      default:
+    }
+    dPos.y = Math.max(dPos.y, 0.9);
+    if (!camInit) { camPos.copy(dPos); camLook.copy(dLook); camInit = true; }
+    const k = 1 - Math.exp(-dt * rate);
+    camPos.lerp(dPos, k);
+    camLook.lerp(dLook, k);
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
   }
 
+  /* ───────── 크기 / 루프 ───────── */
   function resize() {
     const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
+    const hh = stage.clientHeight;
+    renderer.setSize(w, hh);
+    camera.aspect = w / hh;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize);
+  addEventListener('resize', resize);
   resize();
 
+  const skyTarget = new THREE.Color();
   let last = performance.now();
-  let hudAcc = 0;
   let time = 0;
+  let hudAcc = 0;
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     time += dt;
+    S.t += dt;
 
-    if (state.running) {
-      const gain = state.income * dt;
-      state.money += gain;
-      state.totalEarned += gain;
-      state.timeLeft -= dt;
-      if (state.timeLeft <= 0) {
-        state.timeLeft = 0;
-        endRound();
+    // 수익
+    if (incomeCache == null) incomeCache = totalIncome(save);
+    const gain = incomeCache * dt;
+    save.money += gain;
+    save.earned += gain;
+
+    switch (S.mode) {
+      case 'walk': updateWalk(dt, time); break;
+      case 'train': updateTrain(dt); break;
+      case 'aim': updateAim(dt); break;
+      case 'throw':
+        posePlayer(player, 'throw', S.t);
+        if (S.t > 0.5) launch();
+        break;
+      case 'flight': updateFlight(dt); break;
+      case 'land': if (S.t > 0.7) startCatch(); break;
+      case 'catch': updateCatch(dt, time); break;
+      case 'card': {
+        const c = S.catch;
+        c.obj.rotation.y = lerpAngle(c.obj.rotation.y, -2.2, 0.06);
+        animateAnimal(c.obj, time, false);
+        updateRainbow(c.obj, time);
+        break;
       }
+      default:
     }
-    if (charging) chargeT += dt;
-    chargeBar.style.width = charging ? `${Math.min(1, chargeT / THROW.chargeTime) * 100}%` : '0%';
 
-    updateProjectiles(dt);
-    updatePending(dt);
-    updatePlaced(time);
+    updatePen(dt, time);
+
+    // 배너 시간
+    if (S.bannerT > 0 && ['flight', 'land'].includes(S.mode)) {
+      S.bannerT -= dt;
+      if (S.bannerT <= 0 && S.mode === 'land') $('#zoneBanner').hidden = true;
+    }
+
+    // 하늘 색
+    const refX = S.mode === 'flight' ? S.food.mesh.position.x : (['peek', 'land', 'catch', 'card'].includes(S.mode) ? S.landX : 0);
+    skyTarget.set(ZONES[zoneIndexAt(refX)].sky);
+    scene.background.lerp(skyTarget, 1 - Math.exp(-dt * 2.5));
+    if (scene.fog) scene.fog.color.copy(scene.background);
+
+    // 그림자 / 햇빛이 대상 근처를 따라감
+    const focus = S.mode === 'flight' ? S.food.mesh.position : (['peek', 'land', 'catch', 'card'].includes(S.mode) ? _v.set(S.landX, 0, 0) : player.position);
+    sun.position.set(focus.x + 28, 48, focus.z + 18);
+    sun.target.position.copy(focus);
+
     updateCamera(dt);
 
+    // 상호작용 안내
+    nearSpot = S.mode === 'walk' && !S.ui ? findNearSpot() : null;
+    $('#prompt').hidden = !nearSpot;
+    if (nearSpot) $('#promptText').textContent = nearSpot.label;
+
+    // HUD
     hudAcc += dt;
     if (hudAcc > 0.1) {
       hudAcc = 0;
-      hudMoney.textContent = Math.floor(state.money).toLocaleString();
-      hudTime.textContent = formatTime(state.timeLeft);
-      hudDist.textContent = state.maxDist;
-      hudZone.textContent = ZONES[zoneIndexAt(focusX)].name;
-      if (state.running) renderShop();
+      $('#money').textContent = money$(save.money);
+      $('#rate').textContent = `${money$(incomeCache)}/s`;
+      $('#level').textContent = fmt(save.level);
+      $('#xpFill').style.width = `${(save.xp / xpForNext(save.level)) * 100}%`;
+      if (panel) { /* 창이 열려 있으면 돈 표시 갱신 */
+        $('#panelTitle').textContent = typeof panel.title === 'function' ? panel.title() : panel.title;
+      }
     }
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
-  renderShop();
-  showStart();
+  syncPen();
+  refreshBoards();
+  persist();
   requestAnimationFrame(frame);
-}
 
-/* ───────── 월드 / 모델 (모두 절차적 생성: 외부 모델 파일 없음) ───────── */
-
-function buildWorld(scene) {
-  ZONES.forEach((z, i) => {
-    const end = ZONES[i + 1]?.from ?? LANE_LEN;
-    const w = end - z.from;
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, 30),
-      new THREE.MeshStandardMaterial({ color: z.color, roughness: 1 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(z.from + w / 2, 0, 0);
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    const count = Math.floor(w / 5);
-    for (let k = 0; k < count; k++) {
-      const prop = makeProp(z.prop);
-      prop.position.set(
-        z.from + Math.random() * w,
-        0,
-        (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 8),
-      );
-      scene.add(prop);
-    }
-  });
-}
-
-function makeProp(kind) {
-  const g = new THREE.Group();
-  if (kind === 'tree') {
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.25, 1.4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6b4423 }),
-    );
-    trunk.position.y = 0.7;
-    const top = new THREE.Mesh(
-      new THREE.ConeGeometry(1.1, 2.6, 10),
-      new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.9 }),
-    );
-    top.position.y = 2.6;
-    trunk.castShadow = top.castShadow = true;
-    g.add(trunk, top);
-  } else {
-    const rock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.9 + Math.random() * 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x8d8d8d, roughness: 0.95 }),
-    );
-    rock.position.y = 0.4;
-    rock.castShadow = true;
-    g.add(rock);
+  if (/[?&]debug/.test(location.search)) {
+    window.__feed = {
+      S, save, THREE, scene, camera, renderer, cam, player,
+      enterAim, stopMeter, confirmCatch, enterTrain, exitTrain, openShop, openAnimals, openIndex, openSettings, closePanel,
+      setMode, invalidate, syncPen, toast,
+      peek(x) { S.landX = x; setMode('peek'); camInit = false; },
+      give(n) { save.money += n; },
+      setLevel(n) { save.level = n; save.xp = 0; },
+      addAnimal(id, size = 0, mut = 0) { save.animals.push({ uid: save.nextUid++, id, size, mut }); invalidate(); syncPen(); },
+    };
   }
-  return g;
-}
-
-function buildPlayer() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.4, 1.2, 14),
-    new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.6 }),
-  );
-  body.position.y = 0.6;
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffd7b0 }),
-  );
-  head.position.y = 1.45;
-  body.castShadow = head.castShadow = true;
-  g.add(body, head);
-  return g;
-}
-
-function createAnimalMesh(def) {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.7 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), mat);
-  body.scale.set(1, 0.8, 1.2);
-  body.position.y = 0.4;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), mat);
-  head.position.set(0.45, 0.8, 0);
-  body.castShadow = head.castShadow = true;
-  g.add(body, head);
-  return g;
-}
-
-/* ───────── 유틸 ───────── */
-
-function pickWeighted(items, weights) {
-  const total = weights.reduce((s, w) => s + w, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < items.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return items[i];
-  }
-  return items[items.length - 1];
-}
-
-function formatTime(sec) {
-  const s = Math.ceil(Math.max(0, sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
