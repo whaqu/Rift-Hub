@@ -5,6 +5,10 @@
  *  - 외부 게임(external)은 새 탭에서 엽니다.
  */
 import { launchGame } from '../shared/gate.js';
+import { fetchHubGames } from '../shared/supabase.js';
+import { initInputMode } from '../shared/input.js';
+
+initInputMode();
 
 const USER_KEY = 'rift:user-games';
 const $ = (sel) => document.querySelector(sel);
@@ -59,11 +63,12 @@ async function loadHubGames() {
 }
 
 async function init() {
-  const [hub, user] = [await loadHubGames(), loadUserGames()];
-  state.games = [
-    ...hub,
-    ...user.map((g) => ({ ...g, type: 'external', tags: g.tags || [] })),
-  ];
+  const [hub, shared] = await Promise.all([loadHubGames(), fetchHubGames()]);
+  // 공유 목록(Supabase)을 우선 사용하고, 불러오지 못하면 이 브라우저의 임시 목록을 씁니다.
+  const external = shared
+    ? shared.map((g) => ({ ...g, type: 'external', tags: g.tags || [] }))
+    : loadUserGames().map((g) => ({ ...g, type: 'external', tags: g.tags || [] }));
+  state.games = [...hub, ...external];
   renderTags();
   render();
 }

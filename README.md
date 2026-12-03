@@ -11,6 +11,8 @@ Image/            게임 썸네일 등 이미지 보관 폴더
 games.json        허브 게임 목록 (비어 있음)
 shared/           모든 허브 게임이 공유하는 모듈
   gate.js         허브를 거치지 않은 직접 접속 차단
+  input.js        터치/키보드 입력 모드 감지 (data-input 속성, rift:input-mode 이벤트)
+  supabase.js     공유 Supabase 연결 (Rift-Hub 프로젝트, publishable key만 사용)
   guard.js        개발자 도구 차단 (소프트 억제)
   render.js       Three.js 렌더러/조명 공용 설정
   quality.js      고품질 / 밸런스 모드
