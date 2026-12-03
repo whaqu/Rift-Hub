@@ -9,6 +9,9 @@
  * 실제 접근 제어가 필요한 데이터는 Supabase 서버 측에서 검증해야 합니다.
  */
 
+/** false면 직접 접속 차단을 하지 않습니다. 임시 중단용 스위치. */
+export const GATE_ENABLED = false;
+
 const LAUNCH_KEY = 'rift:launch';
 const LAUNCH_TTL_MS = 10 * 60 * 1000; // 10분
 
@@ -68,6 +71,7 @@ function renderBlockScreen() {
  * @returns {boolean}
  */
 export function requireHubLaunch(slug) {
+  if (!GATE_ENABLED) return true; // 임시 중단 중 (다시 켜려면 GATE_ENABLED = true)
   if (isValidLaunch(slug)) return true;
   renderBlockScreen();
   return false;
