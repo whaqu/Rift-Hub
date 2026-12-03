@@ -7,6 +7,7 @@
 ```
 index.html        허브 페이지
 hub/              허브 UI (style.css, app.js)
+Image/            게임 썸네일 등 이미지 보관 폴더
 games.json        허브 게임 목록 (비어 있음)
 shared/           모든 허브 게임이 공유하는 모듈
   gate.js         허브를 거치지 않은 직접 접속 차단
