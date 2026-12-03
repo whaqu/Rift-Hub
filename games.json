@@ -9,7 +9,8 @@
         "시뮬레이션",
         "랭킹"
       ],
-      "path": "games/feed-animals/index.html"
+      "path": "games/feed-animals/index.html",
+      "thumbnail": "Image/feed-animals.png"
     },
     {
       "id": "fat-runner",
@@ -22,6 +23,18 @@
         "러너"
       ],
       "path": "games/fat-runner/index.html"
+    },
+    {
+      "id": "rift-online",
+      "title": "리프트 온라인",
+      "description": "오픈 필드 파티 사냥 RPG. 직업 10종, 전직, 경매장, 유저 간 거래",
+      "tags": [
+        "RPG",
+        "멀티플레이"
+      ],
+      "thumbnail": "Image/rift-online.png",
+      "type": "external",
+      "url": "https://whaqu.github.io/Rift-Online/"
     }
   ]
 }

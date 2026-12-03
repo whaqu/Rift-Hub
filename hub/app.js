@@ -56,7 +56,8 @@ async function loadHubGames() {
     const res = await fetch('games.json', { cache: 'no-cache' });
     if (!res.ok) return [];
     const data = await res.json();
-    return (data.games || []).map((g) => ({ ...g, type: 'local' }));
+    // games.json 항목은 기본 local(허브 안 게임). type: "external"이면 url로 여는 외부 링크.
+    return (data.games || []).map((g) => ({ ...g, type: g.type === 'external' ? 'external' : 'local' }));
   } catch {
     return [];
   }
