@@ -121,6 +121,14 @@ function createCard(game, index) {
     img.src = game.thumbnail;
     img.alt = '';
     img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => {
+      // 이미지를 불러오지 못하면 첫 글자 표시로 대체
+      const letter = document.createElement('span');
+      letter.className = 'letter';
+      letter.textContent = [...game.title][0]?.toUpperCase() || '?';
+      img.replaceWith(letter);
+    });
     thumb.appendChild(img);
   } else {
     const letter = document.createElement('span');
@@ -193,7 +201,7 @@ function render() {
     const noGames = state.games.length === 0;
     $('#empty-title').textContent = noGames ? '아직 등록된 게임이 없어요' : '검색 결과가 없어요';
     $('#empty-desc').textContent = noGames
-      ? '오른쪽 위의 "게임 링크 추가"로 내가 만든 웹게임 링크를 등록해 보세요.'
+      ? '곧 새로운 게임이 추가될 예정입니다.'
       : '다른 검색어나 태그를 선택해 보세요.';
   }
 }
@@ -324,7 +332,32 @@ authForm.addEventListener('submit', async (e) => {
 
 syncAdminUi();
 
-$('#open-add').addEventListener('click', () => (isAdmin() ? openModal() : openAuth()));
+/* 추가 버튼은 화면에 보이지 않습니다. 아래 둘 중 하나로 열 수 있습니다.
+ *  1) 화면 맨 아래 "© Rift Hub"를 2초 안에 5번 클릭
+ *  2) 키보드 Ctrl + Alt + A
+ */
+const openAdmin = () => (isAdmin() ? openModal() : openAuth());
+
+(() => {
+  let clicks = 0;
+  let timer = 0;
+  $('#secret-trigger').addEventListener('click', () => {
+    clicks += 1;
+    clearTimeout(timer);
+    timer = setTimeout(() => (clicks = 0), 2000);
+    if (clicks >= 5) {
+      clicks = 0;
+      openAdmin();
+    }
+  });
+})();
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    openAdmin();
+  }
+});
 modal.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeModal));
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -336,6 +369,8 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const title = form.elements.title.value.trim();
   const url = safeHttpUrl(form.elements.url.value);
+  const imageRaw = form.elements.image.value.trim();
+  const thumbnail = imageRaw ? safeHttpUrl(imageRaw) : '';
   const description = form.elements.description.value.trim();
   const tags = form.elements.tags.value
     .split(',')
@@ -351,7 +386,9 @@ form.addEventListener('submit', (e) => {
   if (!title) return fail('게임 이름을 입력해 주세요.');
   if (!url) return fail('http:// 또는 https:// 로 시작하는 올바른 주소를 입력해 주세요.');
 
-  const game = { id: `user-${Date.now().toString(36)}`, title, url, description, tags };
+  if (imageRaw && !thumbnail) return fail('이미지 주소는 http:// 또는 https:// 로 시작해야 합니다.');
+
+  const game = { id: `user-${Date.now().toString(36)}`, title, url, thumbnail, description, tags };
   saveUserGames([...loadUserGames(), game]);
   state.games.push({ ...game, type: 'external' });
   renderTags();

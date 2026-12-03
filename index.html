@@ -27,9 +27,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="게임 검색" autocomplete="off" />
     </label>
-    <button id="open-add" class="btn btn-accent" type="button">
-      <span>+</span> 게임 링크 추가
-    </button>
   </header>
 
   <main>
@@ -49,12 +46,12 @@
     <section id="empty" class="empty glass" hidden>
       <div class="empty-icon"></div>
       <h2 id="empty-title">아직 등록된 게임이 없어요</h2>
-      <p id="empty-desc">오른쪽 위의 "게임 링크 추가"로 내가 만든 웹게임 링크를 등록해 보세요.</p>
+      <p id="empty-desc">곧 새로운 게임이 추가될 예정입니다.</p>
     </section>
   </main>
 
   <footer class="footer">
-    <span>© Rift Hub</span>
+    <span id="secret-trigger">© Rift Hub</span>
   </footer>
 
   <!-- 어드민 인증 모달 -->
@@ -89,6 +86,10 @@
       <label>
         <span>게임 주소 (https://)</span>
         <input name="url" type="url" required placeholder="https://example.com/my-game" />
+      </label>
+      <label>
+        <span>이미지 주소 (선택, https://)</span>
+        <input name="image" type="url" placeholder="https://example.com/thumbnail.png" />
       </label>
       <label>
         <span>한 줄 설명 (선택)</span>

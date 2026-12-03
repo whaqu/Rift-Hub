@@ -21,7 +21,7 @@ shared/           모든 허브 게임이 공유하는 모듈
   ```json
   { "id": "my-game", "title": "내 게임", "description": "설명", "thumbnail": "games/my-game/thumb.png", "tags": ["3D"], "path": "games/my-game/index.html" }
   ```
-- 외부 게임: 허브 우측 상단 "게임 링크 추가" 버튼으로 등록합니다. 이 브라우저(localStorage)에만 저장됩니다.
+- 외부 게임: 허브의 숨겨진 어드민 입구(푸터 "© Rift Hub" 5번 클릭 또는 Ctrl+Alt+A)로 등록합니다. 이 브라우저(localStorage)에만 저장됩니다.
 
 ## 실행
 
