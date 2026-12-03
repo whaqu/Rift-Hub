@@ -42,6 +42,9 @@ export function initInputMode() {
   started = true;
   document.documentElement.setAttribute(ATTR, current);
 
+  // 터치 기기(주 입력이 손가락)면 시작부터 터치 모드
+  try { if (window.matchMedia('(pointer: coarse)').matches) setMode('touch'); } catch { /* matchMedia 없음 */ }
+
   // 터치: pointerType이 touch인 입력이 들어오면 터치 모드
   window.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch');

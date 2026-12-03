@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>먹자골목 런</title>
+  <!-- Three.js 버전은 한 곳에서만 관리합니다. 올릴 때 세 줄 모두 같이 바꾸세요. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="hud">
+    <div id="topbar">
+      <div class="scoreBox">
+        <div class="lbl outline">점수</div>
+        <div class="outline" id="score">0</div>
+      </div>
+      <div class="chips">
+        <div class="chip">
+          <svg viewBox="0 0 40 32" width="26" height="22" aria-hidden="true"><path d="M5 15 Q20 -4 35 15Z" fill="#e9a948" stroke="#5a3210" stroke-width="2"/><rect x="4" y="16" width="32" height="3" rx="1.5" fill="#5cc43c"/><rect x="5" y="19" width="30" height="4" rx="2" fill="#4a2616"/><path d="M5 24 H35 Q34 30 20 30 Q6 30 5 24Z" fill="#dc9a3e" stroke="#5a3210" stroke-width="2"/></svg>
+          <span class="outline" id="burgers">0</span>
+        </div>
+        <div class="chip dist"><span class="outline" id="meters">0</span><span class="outline">m</span></div>
+      </div>
+      <div class="ctrl">
+        <button id="btnMute" aria-label="소리">🔊</button>
+        <button id="btnPause" aria-label="일시정지">⏸</button>
+      </div>
+    </div>
+    <div id="power"></div>
+    <div id="flash"></div>
+  </div>
+
+  <!-- 타이틀 -->
+  <div id="title" class="screen">
+    <div class="titleTop">
+      <div class="tag outline">wnstj</div>
+      <h1 class="outline">먹자골목 런</h1>
+      <p class="sub outline">햄버거를 먹으며 달려라, 뚱뚱이!</p>
+    </div>
+    <div class="titleBox">
+      <div class="records">
+        <div>최고 점수 <b id="titleBest">0</b></div>
+        <div>모은 햄버거 <b id="titleBurgers">0</b></div>
+      </div>
+      <div class="startBtn outline"><span class="touchOnly">화면을 터치해서 시작</span><span class="kbOnly">스페이스 / 클릭으로 시작</span></div>
+      <div class="how">
+        <div class="touchOnly">← → 스와이프: 차선 이동<br>↑ 점프 · ↓ 구르기</div>
+        <div class="kbOnly">← → / A D: 차선 이동 · ↑ / W / 스페이스: 점프 · ↓ / S: 구르기 · P: 일시정지</div>
+      </div>
+      <a class="back" href="../../index.html">← 허브로</a>
+    </div>
+  </div>
+
+  <!-- 게임 오버 -->
+  <div id="over" class="screen" hidden>
+    <div class="panel">
+      <h2 class="outline" id="overTitle">트럭에 쾅!</h2>
+      <div class="newBest outline" id="newBest" hidden>★ 최고 기록! ★</div>
+      <div class="big outline" id="overScore">0</div>
+      <div class="grid">
+        <div><span>최고</span><b id="overBest">0</b></div>
+        <div><span>햄버거</span><b id="overBurgers">0</b></div>
+        <div><span>거리</span><b id="overMeters">0m</b></div>
+      </div>
+      <button class="chunky" id="btnRetry">다시 달리기</button>
+      <a class="back" href="../../index.html">허브로 돌아가기</a>
+      <div class="hint"><span class="kbOnly">스페이스 / 엔터</span><span class="touchOnly">빈 곳을 터치</span>로도 다시 시작</div>
+    </div>
+  </div>
+
+  <!-- 일시정지 -->
+  <div id="pause" class="screen" hidden>
+    <div class="panel">
+      <h2 class="outline">일시정지</h2>
+      <button class="chunky" id="btnResume">계속하기</button>
+      <a class="back" href="../../index.html">허브로 나가기</a>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

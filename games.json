@@ -4,8 +4,24 @@
       "id": "feed-animals",
       "title": "동물에게 먹이를 던지세요",
       "description": "철봉으로 힘을 키워 먹이를 더 멀리 던지고, 구역마다 다른 동물을 불러 기지에서 수익을 쌓는 3D 키우기 게임",
-      "tags": ["3D", "시뮬레이션", "랭킹"],
+      "tags": [
+        "3D",
+        "시뮬레이션",
+        "랭킹"
+      ],
       "path": "games/feed-animals/index.html"
+    },
+    {
+      "id": "fat-runner",
+      "title": "먹자골목 런",
+      "description": "먹자골목을 달리며 햄버거를 모으고 푸드 트럭을 피하는 3차선 3D 러너. 스와이프/방향키로 차선 이동·점프·구르기",
+      "thumbnail": "Image/fat-runner-thumb.png",
+      "tags": [
+        "wnstj",
+        "3D",
+        "러너"
+      ],
+      "path": "games/fat-runner/index.html"
     }
   ]
 }
