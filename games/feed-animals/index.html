@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>동물에게 먹이를 던지세요</title>
   <!-- Three.js 버전은 한 곳에서만 관리합니다. 올릴 때 세 줄 모두 같이 바꾸세요. -->
   <script type="importmap">
@@ -20,6 +20,7 @@
   <div id="stage"></div>
 
   <div id="hud">
+    <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
     <!-- 비행 중: 행운 + 구역 배너 -->
     <div id="luck" hidden><div class="big outline" id="luckVal">1.00X</div><div class="small outline">행운</div></div>
     <div id="zoneBanner" hidden><span class="outline" id="zoneName">숲</span></div>
@@ -31,7 +32,8 @@
         <div class="fill" id="meterFill"></div>
         <div class="ticks"></div>
       </div>
-      <div class="meterHint outline">클릭 / 스페이스로 멈추기</div>
+      <div class="meterHint outline" id="meterHint">클릭 / 스페이스로 멈추기</div>
+      <button class="chunky gray" id="cancelAim">✕ 취소</button>
     </div>
     <div id="powerPop" class="outline" hidden>+20 파워</div>
 

@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { requireHubLaunch } from '../../shared/gate.js';
+import { initInputMode, onInputModeChange } from '../../shared/input.js';
 import { createRenderer } from '../../shared/render.js';
 import {
   getQualityPreset, setQualityPreset, QUALITY_PRESETS, applyQualityToRenderer, applyQualityToScene,
@@ -86,7 +87,7 @@ function init() {
   if (!save.name) save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
 
   const S = {
-    mode: 'walk', t: 0, ui: false, shiftLock: false,
+    mode: 'walk', t: 0, ui: false, shiftLock: false, ff: false,
     meterT: 0, meterV: 0, bonus: 0, dist: 0,
     food: null, landX: 0, fT: 0, fDur: 1, apex: 10,
     catch: null, lastZone: 0, bannerT: 0,
@@ -104,6 +105,8 @@ function init() {
   scene.add(bar);
 
   const keys = new Set();
+  const joy = { x: 0, y: 0 }; // 가상 조이스틱 값 (-1~1)
+  let touchUI = false;
   const cam = { yaw: Math.PI, pitch: 0.4, dist: 15 };
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
@@ -129,6 +132,7 @@ function init() {
     S.mode = m;
     S.t = 0;
     $('#meter').hidden = m !== 'aim';
+    if (m !== 'flight') S.ff = false;
     $('#luck').hidden = !['aim', 'throw', 'flight'].includes(m);
     if (!['flight', 'land'].includes(m)) $('#zoneBanner').hidden = true;
   }
@@ -257,6 +261,8 @@ function init() {
       if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
+      fwd -= joy.y;   // 가상 조이스틱 (위로 밀면 앞으로)
+      right += joy.x;
     }
     const fx = -Math.cos(cam.yaw), fz = -Math.sin(cam.yaw);
     const rx = Math.sin(cam.yaw), rz = -Math.cos(cam.yaw);
@@ -266,7 +272,7 @@ function init() {
     let speed = 0;
     if (len > 0) {
       dx /= len; dz /= len;
-      speed = 9;
+      speed = 9 * Math.min(1, len); // 조이스틱은 민 만큼 천천히
       player.position.x = clamp(player.position.x + dx * speed * dt, BASE.minX + 1.5, BASE.maxX - 1.5);
       player.position.z = clamp(player.position.z + dz * speed * dt, BASE.minZ + 2, BASE.maxZ - 2);
       player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(-dz, dx), 0.25);
@@ -340,6 +346,7 @@ function init() {
     S.nextBonus = rand(...TRAIN.bonusEvery);
   });
   $('#stopTrain').addEventListener('click', exitTrain);
+  $('#cancelAim').addEventListener('click', () => cancelAim());
 
   /* ───────── 던지기 ───────── */
   function enterAim() {
@@ -399,7 +406,7 @@ function init() {
     S.bannerT = 2.4;
   }
   function updateFlight(dt) {
-    S.fT += dt * (keys.has('Space') ? 2.5 : 1);
+    S.fT += dt * (keys.has('Space') || S.ff ? 2.5 : 1);
     const u = Math.min(1, S.fT / S.fDur);
     const e = 1 - (1 - u) ** 1.6;
     const m = S.food.mesh;
@@ -868,19 +875,91 @@ function init() {
   $('#prompt').addEventListener('click', interact);
 
   let drag = null;
+  const ptrs = new Map(); // 캔버스 위 포인터(터치 여러 개)
+  let pinch = null;
   renderer.domElement.style.touchAction = 'none';
   renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
   renderer.domElement.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (S.mode === 'flight') { S.ff = true; return; } // 화면을 누르고 있으면 빨리감기
     if (e.button === 0 && S.mode === 'aim') { stopMeter(); return; }
-    if (e.button === 2 || e.button === 0) drag = { x: e.clientX, y: e.clientY };
+    if (ptrs.size === 2) { // 두 손가락: 핀치 줌
+      const [p, q] = [...ptrs.values()];
+      pinch = { d: Math.hypot(p.x - q.x, p.y - q.y) || 1, dist: cam.dist };
+      drag = null;
+    } else if (e.button === 2 || e.button === 0) drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   });
   addEventListener('pointermove', (e) => {
-    if (!drag || S.shiftLock || !['walk', 'train'].includes(S.mode)) return;
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size === 2) {
+      const [p, q] = [...ptrs.values()];
+      cam.dist = clamp(pinch.dist * pinch.d / (Math.hypot(p.x - q.x, p.y - q.y) || 1), 6, 28);
+      return;
+    }
+    if (!drag || drag.id !== e.pointerId || S.shiftLock || !['walk', 'train'].includes(S.mode)) return;
     cam.yaw += (e.clientX - drag.x) * 0.006; // 오른쪽으로 끌면 시점도 오른쪽으로
     cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.005, 0.08, 1.35);
-    drag = { x: e.clientX, y: e.clientY };
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   });
-  addEventListener('pointerup', () => { drag = null; });
+  const pointerEnd = (e) => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (drag && drag.id === e.pointerId) drag = null;
+    if (!ptrs.size) S.ff = false;
+  };
+  addEventListener('pointerup', pointerEnd);
+  addEventListener('pointercancel', pointerEnd);
+
+  /* ───────── 터치 UI: 가상 조이스틱 / 입력 방식 자동 전환 ───────── */
+  const joyZone = $('#joyZone');
+  const joyBase = $('#joyBase');
+  const joyKnob = $('#joyKnob');
+  const JOY_R = 56;
+  let joyId = null;
+  let joyO = { x: 0, y: 0 };
+  function joyReset() {
+    joyId = null; joy.x = 0; joy.y = 0;
+    joyBase.style.display = 'none';
+    joyKnob.style.transform = '';
+  }
+  joyZone.addEventListener('contextmenu', (e) => e.preventDefault());
+  joyZone.addEventListener('pointerdown', (e) => {
+    if (joyId !== null) return;
+    joyId = e.pointerId;
+    joyZone.setPointerCapture(e.pointerId);
+    const r = joyZone.getBoundingClientRect();
+    joyO = { x: e.clientX, y: e.clientY }; // 손가락을 댄 곳이 조이스틱 중심 (떠다니는 방식)
+    joyBase.style.left = `${joyO.x - r.left}px`;
+    joyBase.style.top = `${joyO.y - r.top}px`;
+    joyBase.style.display = 'block';
+  });
+  joyZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyId) return;
+    const dx = e.clientX - joyO.x;
+    const dy = e.clientY - joyO.y;
+    const len = Math.hypot(dx, dy);
+    const k = Math.min(1, len / JOY_R);
+    const dead = len < 8;
+    joy.x = dead ? 0 : (dx / len) * k;
+    joy.y = dead ? 0 : (dy / len) * k;
+    joyKnob.style.transform = `translate(${dead ? 0 : (dx / len) * Math.min(len, JOY_R)}px, ${dead ? 0 : (dy / len) * Math.min(len, JOY_R)}px)`;
+  });
+  const joyEnd = (e) => { if (e.pointerId === joyId) joyReset(); };
+  joyZone.addEventListener('pointerup', joyEnd);
+  joyZone.addEventListener('pointercancel', joyEnd);
+  joyZone.addEventListener('lostpointercapture', joyEnd);
+
+  initInputMode();
+  // 터치 전용 기기(손가락이 기본 포인터)는 처음부터 터치 모드, 키보드를 누르면 키보드 모드로 바뀜
+  if (matchMedia('(pointer: coarse)').matches) window.dispatchEvent(new Event('touchstart'));
+  onInputModeChange((mode) => {
+    touchUI = mode === 'touch';
+    if (touchUI && S.shiftLock) setShiftLock(false);
+    $('#meterHint').textContent = touchUI ? '화면을 터치해서 멈추기' : '클릭 / 스페이스로 멈추기';
+    $('#stopTrain').textContent = touchUI ? '그만하기' : '그만하기 (E)';
+    $('#catchOk').textContent = touchUI ? '확인' : '확인 (E)';
+    if (!touchUI) joyReset();
+  });
   renderer.domElement.addEventListener('wheel', (e) => {
     cam.dist = clamp(cam.dist + e.deltaY * 0.01, 6, 28);
   }, { passive: true });
@@ -1022,6 +1101,9 @@ function init() {
 
     // 상호작용 안내
     if (S.shiftLock && (S.mode !== 'walk' || panel)) setShiftLock(false);
+    const joyOn = touchUI && S.mode === 'walk' && !panel;
+    joyZone.classList.toggle('on', joyOn);
+    if (!joyOn && joyId !== null) joyReset();
     nearSpot = S.mode === 'walk' && !S.ui ? findNearSpot() : null;
     $('#prompt').hidden = !nearSpot;
     if (nearSpot) $('#promptText').textContent = nearSpot.label;
