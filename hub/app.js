@@ -264,10 +264,72 @@ function closeModal() {
   lastFocus?.focus?.();
 }
 
-$('#open-add').addEventListener('click', openModal);
+/* ───────── 어드민 인증 ─────────
+ * 주의: 정적 사이트라 이 확인은 브라우저 안에서만 이뤄집니다. 소스를 보는 사람이
+ * 우회할 수 있으므로 "실수로 추가하는 것을 막는 잠금" 정도로만 보세요.
+ * 진짜 권한 제어가 필요하면 Supabase 인증 + RLS로 옮겨야 합니다.
+ */
+const ADMIN_HASH = '83de5bf590789716a4c4bdabc214c369c0ff540250fa4ed7e404cdb97f9aea8f';
+const ADMIN_KEY = 'rift:admin';
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === ADMIN_HASH;
+
+function syncAdminUi() {
+  document.documentElement.toggleAttribute('data-admin', isAdmin());
+}
+
+const authModal = $('#auth-modal');
+const authForm = $('#auth-form');
+const authError = $('#auth-error');
+
+function openAuth() {
+  lastFocus = document.activeElement;
+  authError.hidden = true;
+  authForm.reset();
+  authModal.hidden = false;
+  authForm.elements.password.focus();
+}
+
+function closeAuth() {
+  authModal.hidden = true;
+  lastFocus?.focus?.();
+}
+
+authModal.querySelectorAll('[data-close-auth]').forEach((el) => el.addEventListener('click', closeAuth));
+
+authForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!crypto?.subtle) {
+    authError.textContent = '이 주소에서는 인증을 쓸 수 없습니다. https 또는 localhost로 접속해 주세요.';
+    authError.hidden = false;
+    return;
+  }
+  const hash = await sha256Hex(authForm.elements.password.value);
+  if (hash !== ADMIN_HASH) {
+    authError.textContent = '비밀번호가 올바르지 않습니다.';
+    authError.hidden = false;
+    authForm.elements.password.select();
+    return;
+  }
+  sessionStorage.setItem(ADMIN_KEY, ADMIN_HASH);
+  syncAdminUi();
+  authModal.hidden = true;
+  openModal();
+});
+
+syncAdminUi();
+
+$('#open-add').addEventListener('click', () => (isAdmin() ? openModal() : openAuth()));
 modal.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeModal));
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !modal.hidden) closeModal();
+  if (e.key !== 'Escape') return;
+  if (!modal.hidden) closeModal();
+  else if (!authModal.hidden) closeAuth();
 });
 
 form.addEventListener('submit', (e) => {
@@ -285,6 +347,7 @@ form.addEventListener('submit', (e) => {
     errorBox.textContent = msg;
     errorBox.hidden = false;
   };
+  if (!isAdmin()) return fail('어드민 인증이 필요합니다. 창을 닫고 다시 시도해 주세요.');
   if (!title) return fail('게임 이름을 입력해 주세요.');
   if (!url) return fail('http:// 또는 https:// 로 시작하는 올바른 주소를 입력해 주세요.');
 

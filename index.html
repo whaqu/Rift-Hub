@@ -57,6 +57,24 @@
     <span>© Rift Hub</span>
   </footer>
 
+  <!-- 어드민 인증 모달 -->
+  <div id="auth-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-auth></div>
+    <form id="auth-form" class="modal-card glass" autocomplete="off" novalidate>
+      <h2>어드민 인증</h2>
+      <p class="hint">게임 링크는 어드민만 추가할 수 있습니다.</p>
+      <label>
+        <span>어드민 비밀번호</span>
+        <input name="password" type="password" required autocomplete="off" />
+      </label>
+      <p id="auth-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close-auth>취소</button>
+        <button type="submit" class="btn btn-accent">확인</button>
+      </div>
+    </form>
+  </div>
+
   <!-- 링크 추가 모달 -->
   <div id="modal" class="modal" hidden>
     <div class="modal-backdrop" data-close></div>

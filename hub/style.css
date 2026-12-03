@@ -226,6 +226,8 @@ main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding-bottom: 80
   opacity: 0; transform: scale(.8); transition: all .2s;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
+.remove { display: none; }
+:root[data-admin] .remove { display: block; }
 .card:hover .remove, .remove:focus-visible { opacity: 1; transform: scale(1); }
 .remove:hover { background: rgba(255,60,100,0.8); }
 
