@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rift Hub</title>
+  <meta name="description" content="Rift Hub - 게임 허브" />
+  <meta name="theme-color" content="#07060f" />
+  <link rel="stylesheet" href="hub/style.css" />
+</head>
+<body>
+  <!-- 배경: 흐르는 빛 덩어리 + 격자 + 마우스 글로우 -->
+  <div class="bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="grid"></span>
+  </div>
+  <div class="cursor-glow" aria-hidden="true"></div>
+
+  <header class="topbar glass">
+    <a class="brand" href="./" aria-label="Rift Hub 홈">
+      <span class="brand-mark"></span>
+      <span class="brand-text">RIFT<b>HUB</b></span>
+    </a>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="게임 검색" autocomplete="off" />
+    </label>
+    <button id="open-add" class="btn btn-accent" type="button">
+      <span>+</span> 게임 링크 추가
+    </button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">GAME HUB</p>
+      <h1>균열 너머의 <span class="shimmer">게임</span>들</h1>
+      <p class="sub">리프트 허브에서 만든 게임과 직접 만든 웹게임을 한 곳에서 실행하세요.</p>
+    </section>
+
+    <section class="toolbar" aria-label="필터">
+      <div id="tags" class="tags"></div>
+      <div class="count"><span id="count">0</span>개의 게임</div>
+    </section>
+
+    <section id="grid" class="grid-cards" aria-live="polite"></section>
+
+    <section id="empty" class="empty glass" hidden>
+      <div class="empty-icon"></div>
+      <h2 id="empty-title">아직 등록된 게임이 없어요</h2>
+      <p id="empty-desc">오른쪽 위의 "게임 링크 추가"로 내가 만든 웹게임 링크를 등록해 보세요.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© Rift Hub</span>
+  </footer>
+
+  <!-- 링크 추가 모달 -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <form id="add-form" class="modal-card glass" autocomplete="off" novalidate>
+      <h2>내 게임 링크 추가</h2>
+      <p class="hint">내가 따로 만든 웹게임의 주소를 등록합니다. 이 브라우저에만 저장됩니다.</p>
+
+      <label>
+        <span>게임 이름</span>
+        <input name="title" type="text" maxlength="40" required placeholder="예: 내 퍼즐 게임" />
+      </label>
+      <label>
+        <span>게임 주소 (https://)</span>
+        <input name="url" type="url" required placeholder="https://example.com/my-game" />
+      </label>
+      <label>
+        <span>한 줄 설명 (선택)</span>
+        <input name="description" type="text" maxlength="80" placeholder="어떤 게임인가요?" />
+      </label>
+      <label>
+        <span>태그 (선택, 쉼표로 구분)</span>
+        <input name="tags" type="text" maxlength="40" placeholder="퍼즐, 2D" />
+      </label>
+
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close>취소</button>
+        <button type="submit" class="btn btn-accent">추가</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="hub/app.js"></script>
+</body>
+</html>
