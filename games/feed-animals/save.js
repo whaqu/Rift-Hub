@@ -41,6 +41,13 @@ export function loadSave() {
   }
 }
 
+/** 서버에서 받은 저장을 로컬에 반영 (로드 전에 호출) */
+export function adoptSave(data) {
+  try {
+    if (data && data.v === VERSION) localStorage.setItem(KEY, JSON.stringify(data));
+  } catch { /* 무시 */ }
+}
+
 export function writeSave(s) {
   s.lastSeen = Date.now();
   try {

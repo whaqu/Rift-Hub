@@ -29,3 +29,46 @@ export async function fetchHubGames() {
     return null;
   }
 }
+
+/* ───────── 게임 서버 연동 공통 (모든 게임이 공유) ─────────
+ * 규칙: 게임 전용 DB 객체는 `<slug>_*` (feed-animals → feed_animals_*), 허브 공용은 `hub_*`.
+ * 게임은 테이블에 직접 접근하지 않고 RPC(`<slug>_함수`)만 호출합니다.
+ * 본인 확인은 로그인 대신 기기 토큰(localStorage, 서버에는 해시만 저장)으로 합니다.
+ */
+const TOKEN_KEY = 'rift:device-token';
+
+/** 이 기기의 비밀 토큰 (없으면 생성). 지우면 서버의 기록과 연결이 끊깁니다. */
+export function getDeviceToken() {
+  try {
+    let t = localStorage.getItem(TOKEN_KEY);
+    if (!t || t.length < 32) {
+      const b = new Uint8Array(24);
+      crypto.getRandomValues(b);
+      t = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(TOKEN_KEY, t);
+    }
+    return t;
+  } catch {
+    return null; // 저장소를 못 쓰는 환경(시크릿 모드 등): 서버 기능 비활성
+  }
+}
+
+/** RPC 호출. 실패(네트워크/서버 오류/시간 초과)하면 undefined. 서버가 null을 돌려주면 null. */
+export async function rpc(fn, args = {}, timeoutMs = 6000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return undefined;
+    return await res.json();
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}

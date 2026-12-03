@@ -4,7 +4,7 @@
  * 흐름: 철봉 훈련(힘 레벨↑) → 던지기 게이지 → 먹이 비행 → 착지 거리로 구역 결정
  *       → 동물 포획(크기/변이 굴림) → 기지 우리에서 초당 수익 → 상점/판매/도감
  *
- * 저장·랭킹은 localStorage (서버 검증 전 단계).
+ * 저장·랭킹: localStorage + Rift-Hub Supabase(feed_animals_*) 동기화. 서버가 안 되면 로컬만 사용.
  */
 import * as THREE from 'three';
 import { requireHubLaunch } from '../../shared/gate.js';
@@ -21,7 +21,8 @@ import { buildWorld, buildLeaderboards, drawLeaderboard, makeLabelSprite, SPOTS,
 import {
   createPlayer, posePlayer, createBar, createFood, createAnimal, animateAnimal, applyMutation, updateRainbow,
 } from './models.js';
-import { loadSave, writeSave, animalIncome, plotAnimals, totalIncome } from './save.js';
+import { loadSave, writeSave, adoptSave, animalIncome, plotAnimals, totalIncome } from './save.js';
+import { cloud } from './cloud.js';
 import { loadRanking, submitRanking, removeRanking, hasRankingName, topBy } from './ranking.js';
 
 const SLUG = 'feed-animals';
@@ -52,7 +53,20 @@ function disposeObj(obj) {
   obj.userData.materials?.forEach((m) => m.dispose());
 }
 
-if (requireHubLaunch(SLUG)) init();
+if (requireHubLaunch(SLUG)) boot();
+
+/** 서버에 더 진행된 저장이 있으면 로컬에 반영한 뒤 시작 (서버가 안 되면 바로 시작) */
+async function boot() {
+  try {
+    const srv = await cloud.load();
+    if (srv) {
+      const local = loadSave();
+      const fresh = !local.animals.length && !local.earned;
+      if (fresh || (srv.save.earned || 0) > (local.earned || 0)) adoptSave({ ...srv.save, name: srv.name });
+    }
+  } catch { /* 로컬로 진행 */ }
+  init();
+}
 
 function init() {
   /* ───────── 렌더러 / 씬 / 조명 ───────── */
@@ -140,17 +154,29 @@ function init() {
 
   /* ───────── 저장 / 랭킹 ───────── */
   const fmtFor = { earned: (v) => money$(v), level: (v) => fmt(v), bestDist: (v) => fmt(v) + 'm' };
+  const boardRows = () => cloud.board?.rows ?? loadRanking();
   function refreshBoards() {
-    const list = loadRanking();
+    const list = boardRows();
     boards.forEach((b) => drawLeaderboard(b, topBy(list, b.key), fmtFor[b.key]));
   }
   function persist() {
     writeSave(save);
     submitRanking({ name: save.name, earned: save.earned, level: save.level, bestDist: save.bestDist });
     refreshBoards();
+    cloud.sync(save.name, save).then(onSynced);
   }
+  function onSynced(r) {
+    if (r && r.error === 'name_taken') { // 서버에 같은 닉네임이 이미 있음 → 새 손님 이름으로
+      save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
+      toast(`닉네임이 겹쳐서 ${save.name}(으)로 바꿨어요`);
+      persist();
+    }
+  }
+  const pullBoard = () => cloud.fetchBoard(true).then((b) => { if (b) refreshBoards(); });
+  setInterval(pullBoard, 30000);
   setInterval(persist, 10000);
   addEventListener('beforeunload', () => writeSave(save));
+  pullBoard();
 
   // 오프라인 수익
   {
@@ -736,7 +762,9 @@ function init() {
       },
     });
   }
+  let panelFetched = false;
   function openRanking() {
+    panelFetched = false;
     const defs = [
       { id: 'earned', label: '💰 총 수익', fmt: money$ },
       { id: 'level', label: '💪 힘', fmt: (v) => fmt(v) },
@@ -747,13 +775,21 @@ function init() {
       tabs: defs.map((d) => ({ id: d.id, label: d.label })),
       render(tab) {
         const d = defs.find((x) => x.id === tab);
-        persist();
-        const all = [...loadRanking()].sort((a, b) => b[d.id] - a[d.id]);
+        if (!panelFetched) {
+          panelFetched = true;
+          persist();
+          cloud.fetchBoard(true).then((b) => { if (b) { refreshBoards(); if (panel?.title === '🏆 랭킹') renderPanel(); } });
+        }
+        const all = [...boardRows()].sort((a, b) => b[d.id] - a[d.id]);
         const out = [];
+        const srv = cloud.board;
+        const rk = srv?.me ? { earned: srv.me.rankEarned, level: srv.me.rankLevel, bestDist: srv.me.rankDist }[d.id] : 0;
         const me = all.findIndex((r) => r.name === save.name);
-        out.push(h('div', 'note', me >= 0
-          ? `내 순위: ${me + 1}위 / ${all.length}명 · ${d.fmt(all[me][d.id])}`
-          : '아직 기록이 없어요.'));
+        out.push(h('div', 'note', rk
+          ? `내 순위: ${rk}위 / ${srv.total}명 · ${d.fmt(srv.me[d.id])}`
+          : me >= 0
+            ? `내 순위: ${me + 1}위 / ${all.length}명 · ${d.fmt(all[me][d.id])}`
+            : '아직 기록이 없어요.'));
         all.slice(0, 20).forEach((r, i) => {
           const row = mkRow({
             emo: i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`,
@@ -763,7 +799,9 @@ function init() {
           });
           out.push(row);
         });
-        out.push(h('div', 'note', '※ 지금은 이 브라우저에 저장된 기록만 표시됩니다. 전체 랭킹은 서버 연동 후 추가됩니다.'));
+        out.push(h('div', 'note', cloud.online
+          ? '※ 전체 플레이어 랭킹 (서버). 상위 20명만 표시돼요.'
+          : '※ 서버에 연결되지 않아 이 브라우저의 기록만 표시 중이에요.'));
         return out;
       },
     });
@@ -779,11 +817,13 @@ function init() {
         input.maxLength = 12;
         input.placeholder = '닉네임 (12자 이내)';
         const ok = h('button', 'chunky green', '저장');
-        ok.onclick = () => {
+        ok.onclick = async () => {
           const n = input.value.trim().slice(0, 12);
           if (!n || n === save.name) return;
-          if (hasRankingName(n)) return toast('이미 랭킹에 있는 닉네임이에요');
-          removeRanking(save.name); // 이전 닉네임의 랭킹 기록은 삭제
+          const r = cloud.enabled ? await cloud.sync(n, save, true) : null;
+          if (r && r.error === 'name_taken') return toast('이미 랭킹에 있는 닉네임이에요');
+          if (!r && hasRankingName(n)) return toast('이미 랭킹에 있는 닉네임이에요');
+          removeRanking(save.name); // 이전 닉네임의 랭킹 기록은 삭제 (서버는 같은 행의 이름이 바뀌므로 자동)
           save.name = n;
           toast(`닉네임: ${n} (이전 닉네임 기록은 삭제됨)`);
           persist();
@@ -801,14 +841,18 @@ function init() {
           }));
         });
         const reset = h('button', 'chunky red', '진행 초기화');
-        reset.onclick = () => {
-          if (confirm('모든 진행 상황을 삭제할까요? 되돌릴 수 없습니다.')) {
-            localStorage.removeItem('rift:feed-animals:save');
-            location.reload();
+        reset.onclick = async () => {
+          if (!confirm('모든 진행 상황을 삭제할까요? 되돌릴 수 없습니다. (서버 랭킹 기록도 삭제됩니다)')) return;
+          if (cloud.enabled && !(await cloud.reset())) {
+            if (!confirm('서버에 연결하지 못해 서버 기록은 지우지 못했어요. 이 기기의 진행만 삭제할까요?')) return;
           }
+          localStorage.removeItem('rift:feed-animals:save');
+          location.reload();
         };
         out.push(h('div', 'zoneHead', '데이터'), reset);
-        out.push(h('div', 'note', '진행 상황과 랭킹은 이 브라우저에만 저장됩니다. (서버 랭킹은 추후 추가)'));
+        out.push(h('div', 'note', cloud.online
+          ? '진행 상황과 랭킹이 서버에 저장됩니다. (이 기기 기준 · 다른 기기와는 연결되지 않아요)'
+          : '서버에 연결되지 않아 이 브라우저에만 저장 중이에요. 연결되면 자동으로 올라갑니다.'));
         return out;
       },
     });
