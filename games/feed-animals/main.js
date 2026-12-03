@@ -16,12 +16,12 @@ import {
   ZONES, FOODS, BARS, TRAIN, THROW, SIZES, MUTATIONS, RARITIES, ANIMALS, animalById, PLOT, SELL_MULT,
   OFFLINE_CAP_SEC, zoneIndexAt, depthInZone, throwDistance, xpForNext, plotUpgradeCost, indexReward, fmt,
 } from './data.js';
-import { buildWorld, buildLeaderboards, drawLeaderboard, makeLabelSprite, SPOTS, BASE } from './world.js';
+import { buildWorld, buildLeaderboards, drawLeaderboard, makeLabelSprite, SPOTS, BASE, LANE_DROP } from './world.js';
 import {
   createPlayer, posePlayer, createBar, createFood, createAnimal, animateAnimal, applyMutation, updateRainbow,
 } from './models.js';
 import { loadSave, writeSave, animalIncome, plotAnimals, totalIncome } from './save.js';
-import { loadRanking, submitRanking, topBy } from './ranking.js';
+import { loadRanking, submitRanking, removeRanking, hasRankingName, topBy } from './ranking.js';
 
 const SLUG = 'feed-animals';
 const FOOD_EMOJI = {
@@ -380,6 +380,7 @@ function init() {
     scene.add(mesh);
     S.food = { mesh, x0 };
     S.landX = Math.max(S.dist, 3);
+    S.landY = -LANE_DROP + 0.4;
     S.fDur = clamp(1.6 + Math.sqrt(S.landX) * 0.12, 1.8, 6.5);
     S.apex = clamp(S.landX * 0.25, 5, 60);
     S.fT = 0;
@@ -399,7 +400,7 @@ function init() {
     const e = 1 - (1 - u) ** 1.6;
     const m = S.food.mesh;
     m.position.x = S.food.x0 + (S.landX - S.food.x0) * e;
-    m.position.y = 2.6 + S.apex * 4 * u * (1 - u);
+    m.position.y = 2.6 * (1 - u) + S.landY * u + S.apex * 4 * u * (1 - u);
     m.rotation.z -= dt * 10;
     m.rotation.y += dt * 4;
     const zi = zoneIndexAt(m.position.x);
@@ -407,7 +408,7 @@ function init() {
     if (u >= 1) land();
   }
   function land() {
-    S.food.mesh.position.set(S.landX, 0.4, 0);
+    S.food.mesh.position.set(S.landX, S.landY, 0);
     S.food.mesh.rotation.set(0, 0, 0);
     save.bestDist = Math.max(save.bestDist, Math.floor(S.landX));
     setMode('land');
@@ -436,7 +437,7 @@ function init() {
     const a = { id: r.def.id, size: r.size, mut: r.mut };
     const obj = makeAnimalMesh(a);
     const startX = S.landX + 26;
-    obj.position.set(startX, 0, rand(-3, 3));
+    obj.position.set(startX, -LANE_DROP, rand(-3, 3));
     obj.rotation.y = Math.PI;
     scene.add(obj);
     S.catch = { ...r, a, obj, startX, scale: SIZES[r.size].scale, h: obj.userData.height * SIZES[r.size].scale, shown: false };
@@ -452,12 +453,12 @@ function init() {
       c.obj.rotation.y = Math.PI;
       animateAnimal(c.obj, time, true);
     } else if (t < 2.5) {
-      c.obj.position.y = Math.abs(Math.sin((t - 1.5) * 14)) * 0.15 * c.scale;
+      c.obj.position.y = -LANE_DROP + Math.abs(Math.sin((t - 1.5) * 14)) * 0.15 * c.scale;
       S.food.mesh.scale.setScalar(Math.max(0.01, foodS * (1 - (t - 1.5))));
       animateAnimal(c.obj, time, false);
     } else if (!c.shown) {
       c.shown = true;
-      c.obj.position.y = 0;
+      c.obj.position.y = -LANE_DROP;
       showCard();
       setMode('card');
       S.catch = c;
@@ -724,6 +725,38 @@ function init() {
       },
     });
   }
+  function openRanking() {
+    const defs = [
+      { id: 'earned', label: '💰 총 수익', fmt: money$ },
+      { id: 'level', label: '💪 힘', fmt: (v) => fmt(v) },
+      { id: 'bestDist', label: '🎯 최고 거리', fmt: (v) => fmt(v) + 'm' },
+    ];
+    openPanel({
+      title: '🏆 랭킹',
+      tabs: defs.map((d) => ({ id: d.id, label: d.label })),
+      render(tab) {
+        const d = defs.find((x) => x.id === tab);
+        persist();
+        const all = [...loadRanking()].sort((a, b) => b[d.id] - a[d.id]);
+        const out = [];
+        const me = all.findIndex((r) => r.name === save.name);
+        out.push(h('div', 'note', me >= 0
+          ? `내 순위: ${me + 1}위 / ${all.length}명 · ${d.fmt(all[me][d.id])}`
+          : '아직 기록이 없어요.'));
+        all.slice(0, 20).forEach((r, i) => {
+          const row = mkRow({
+            emo: i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`,
+            title: r.name,
+            sub: d.fmt(r[d.id]),
+            tag: r.name === save.name ? { text: '나' } : null,
+          });
+          out.push(row);
+        });
+        out.push(h('div', 'note', '※ 지금은 이 브라우저에 저장된 기록만 표시됩니다. 전체 랭킹은 서버 연동 후 추가됩니다.'));
+        return out;
+      },
+    });
+  }
   function openSettings() {
     openPanel({
       title: '⚙️ 설정',
@@ -737,9 +770,11 @@ function init() {
         const ok = h('button', 'chunky green', '저장');
         ok.onclick = () => {
           const n = input.value.trim().slice(0, 12);
-          if (!n) return;
+          if (!n || n === save.name) return;
+          if (hasRankingName(n)) return toast('이미 랭킹에 있는 닉네임이에요');
+          removeRanking(save.name); // 이전 닉네임의 랭킹 기록은 삭제
           save.name = n;
-          toast(`닉네임: ${n}`);
+          toast(`닉네임: ${n} (이전 닉네임 기록은 삭제됨)`);
           persist();
         };
         nameRow.append(input, ok);
@@ -771,6 +806,7 @@ function init() {
   $('#btnAnimals').addEventListener('click', openAnimals);
   $('#btnIndex').addEventListener('click', openIndex);
   $('#btnSettings').addEventListener('click', openSettings);
+  $('#btnRank').addEventListener('click', openRanking);
 
   /* ───────── 입력 ───────── */
   function interact() {
@@ -802,9 +838,11 @@ function init() {
   $('#prompt').addEventListener('click', interact);
 
   let drag = null;
+  renderer.domElement.style.touchAction = 'none';
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (S.mode === 'aim') { stopMeter(); return; }
-    drag = { x: e.clientX, y: e.clientY };
+    if (e.button === 0 && S.mode === 'aim') { stopMeter(); return; }
+    if (e.button === 2 || e.button === 0) drag = { x: e.clientX, y: e.clientY };
   });
   addEventListener('pointermove', (e) => {
     if (!drag || !['walk', 'train'].includes(S.mode)) return;
@@ -841,7 +879,7 @@ function init() {
       case 'aim':
       case 'throw':
         dPos.set(SPOTS.throwPad.x - 8.5, 5.6, 0);
-        dLook.set(SPOTS.throwPad.x + 45, 3.6, 0);
+        dLook.set(SPOTS.throwPad.x + 45, 0.2, 0); // 절벽 아래 레인이 보이도록 시선을 낮춤
         rate = 5;
         break;
       case 'flight': {
@@ -854,22 +892,22 @@ function init() {
       case 'peek':
       case 'land':
       case 'catch':
-        dPos.set(S.landX - 13, 5.5, 9);
-        dLook.set(S.landX + 8, 1.4, 0);
+        dPos.set(S.landX - 13, S.landY + 5.1, 9);
+        dLook.set(S.landX + 8, S.landY + 1.0, 0);
         rate = 3;
         break;
       case 'card': {
         const o = S.catch.obj.position;
         const k = Math.max(1, S.catch.scale * 0.9);
-        dPos.set(o.x - 6.5 * k, 2.6 + S.catch.h * 0.35, o.z + 7.5 * k);
+        dPos.set(o.x - 6.5 * k, -LANE_DROP + 2.6 + S.catch.h * 0.35, o.z + 7.5 * k);
         // 카드가 화면 아래쪽을 덮으므로 동물이 위쪽에 보이도록 시선을 아래로 내린다
-        dLook.set(o.x, S.catch.h * 0.5 - 1.1 * k, o.z);
+        dLook.set(o.x, -LANE_DROP + S.catch.h * 0.5 - 1.1 * k, o.z);
         rate = 3.5;
         break;
       }
       default:
     }
-    dPos.y = Math.max(dPos.y, 0.9);
+    dPos.y = Math.max(dPos.y, ['walk', 'train', 'aim', 'throw'].includes(S.mode) ? 0.9 : -LANE_DROP + 0.9);
     if (!camInit) { camPos.copy(dPos); camLook.copy(dLook); camInit = true; }
     const k = 1 - Math.exp(-dt * rate);
     camPos.lerp(dPos, k);
@@ -942,7 +980,7 @@ function init() {
     if (scene.fog) scene.fog.color.copy(scene.background);
 
     // 그림자 / 햇빛이 대상 근처를 따라감
-    const focus = S.mode === 'flight' ? S.food.mesh.position : (['peek', 'land', 'catch', 'card'].includes(S.mode) ? _v.set(S.landX, 0, 0) : player.position);
+    const focus = S.mode === 'flight' ? S.food.mesh.position : (['peek', 'land', 'catch', 'card'].includes(S.mode) ? _v.set(S.landX, -LANE_DROP, 0) : player.position);
     sun.position.set(focus.x + 28, 48, focus.z + 18);
     sun.target.position.copy(focus);
 
@@ -978,9 +1016,9 @@ function init() {
   if (/[?&]debug/.test(location.search)) {
     window.__feed = {
       S, save, THREE, scene, camera, renderer, cam, player,
-      enterAim, stopMeter, confirmCatch, enterTrain, exitTrain, openShop, openAnimals, openIndex, openSettings, closePanel,
+      enterAim, stopMeter, confirmCatch, enterTrain, exitTrain, openShop, openAnimals, openIndex, openSettings, openRanking, closePanel,
       setMode, invalidate, syncPen, toast,
-      peek(x) { S.landX = x; setMode('peek'); camInit = false; },
+      peek(x) { S.landX = x; S.landY = -LANE_DROP + 0.4; setMode('peek'); camInit = false; },
       give(n) { save.money += n; },
       setLevel(n) { save.level = n; save.xp = 0; },
       addAnimal(id, size = 0, mut = 0) { save.animals.push({ uid: save.nextUid++, id, size, mut }); invalidate(); syncPen(); },

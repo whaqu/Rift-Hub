@@ -33,3 +33,14 @@ export function submitRanking({ name, earned, level, bestDist }) {
 export function topBy(list, key) {
   return [...list].sort((a, b) => b[key] - a[key]).slice(0, 10);
 }
+
+/** 닉네임 변경 시 이전 닉네임의 기록 삭제 */
+export function removeRanking(name) {
+  const list = loadRanking().filter((r) => r.name !== name);
+  localStorage.setItem(KEY, JSON.stringify(list));
+  return list;
+}
+
+export function hasRankingName(name) {
+  return loadRanking().some((r) => r.name === name);
+}

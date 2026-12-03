@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ZONES, LANE_END, zoneEnd } from './data.js';
 
 export const LANE_HALF = 10;     // 레인 반폭
+export const LANE_DROP = 7;      // 던지는 방향 지형이 기지(절벽 위)보다 낮은 높이
 export const BASE = { minX: -52, maxX: 0, minZ: -32, maxZ: 32 };
 export const SPOTS = {
   spawn: new THREE.Vector3(-14, 0, 0),
@@ -179,6 +180,10 @@ export function buildWorld(scene, rng = Math.random) {
     (props[kind] ||= []).push({ x, y, z, s, r: rng() * Math.PI * 2 });
   };
 
+  const lane = new THREE.Group();
+  lane.position.y = -LANE_DROP;
+  world.add(lane);
+
   /* 레인 (구역별) */
   ZONES.forEach((zn, i) => {
     const a = zn.from;
@@ -196,18 +201,18 @@ export function buildWorld(scene, rng = Math.random) {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(cx, 0, 0);
     floor.receiveShadow = true;
-    world.add(floor);
+    lane.add(floor);
 
     // 가운데 흰 줄 + 구역 경계선
     const line = new THREE.Mesh(new THREE.PlaneGeometry(L, 0.35), colorMat(0xffffff));
     line.rotation.x = -Math.PI / 2;
     line.position.set(cx, 0.02, 0);
-    world.add(line);
+    lane.add(line);
     if (i > 0) {
       const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.6, LANE_HALF * 2), colorMat(0xffffff));
       edge.rotation.x = -Math.PI / 2;
       edge.position.set(a, 0.03, 0);
-      world.add(edge);
+      lane.add(edge);
     }
 
     // 계단식 협곡 벽 (양쪽 3단)
@@ -221,14 +226,14 @@ export function buildWorld(scene, rng = Math.random) {
     for (const side of [-1, 1]) {
       for (const t of tiers) {
         const z = side * (LANE_HALF + t.off + t.depth / 2);
-        addBox(world, L, t.h, t.depth, dirt, cx, t.h / 2, z);
-        addBox(world, L, 0.7, t.depth + 0.3, top, cx, t.h + 0.25, z - side * 0.15);
+        addBox(lane, L, t.h, t.depth, dirt, cx, t.h / 2, z);
+        addBox(lane, L, 0.7, t.depth + 0.3, top, cx, t.h + 0.25, z - side * 0.15);
         // 소품: 단 위에 나무/돌
         const n = Math.max(2, Math.floor(L / (t.off === 10 ? 9 : 14)));
         for (let k = 0; k < n; k++) {
           const px = a + rng() * L;
           const pz = side * (LANE_HALF + t.off + 1.2 + rng() * (t.depth - 2.4));
-          addProp(zn.prop, px, t.h + 0.55, pz, 0.8 + rng() * 0.6);
+          addProp(zn.prop, px, t.h + 0.55 - LANE_DROP, pz, 0.8 + rng() * 0.6);
         }
       }
       // 벽에서 흘러내린 잔디 블록 (InstancedMesh용)
@@ -236,7 +241,7 @@ export function buildWorld(scene, rng = Math.random) {
       for (let k = 0; k < drips; k++) {
         (props[`drip-${i}`] ||= []).push({
           x: a + rng() * L,
-          y: 2.2 - 0.3 - rng() * 0.9,
+          y: 2.2 - 0.3 - rng() * 0.9 - LANE_DROP,
           z: side * (LANE_HALF + 0.15),
           s: 1, r: 0, sx: 1 + rng() * 2.2, sy: 0.6 + rng() * 1.2, color: zn.top,
         });
@@ -245,12 +250,12 @@ export function buildWorld(scene, rng = Math.random) {
     // 레인 바닥 가장자리 소품 (가운데는 비움)
     const m = Math.floor(L / 18);
     for (let k = 0; k < m; k++) {
-      addProp(zn.prop, a + rng() * L, 0, (rng() < 0.5 ? -1 : 1) * (LANE_HALF - 1.6 - rng() * 1.5), 0.7 + rng() * 0.4);
+      addProp(zn.prop, a + rng() * L, -LANE_DROP, (rng() < 0.5 ? -1 : 1) * (LANE_HALF - 1.6 - rng() * 1.5), 0.7 + rng() * 0.4);
     }
   });
 
   /* 레인 끝 벽 */
-  addBox(world, 4, 30, 80, texMat(0x1b2042, 0x232a55), LANE_END + 2, 15, 0);
+  addBox(lane, 4, 30, 80, texMat(0x1b2042, 0x232a55), LANE_END + 2, 15, 0);
 
   /* 기지 */
   buildBase(world, addProp, rng);
@@ -325,11 +330,22 @@ function buildBase(world, addProp, rng) {
     addBox(world, W + 10, wallH, 10, dirt, (minX + maxX) / 2 - 5, wallH / 2, z);
     addBox(world, W + 10.4, 0.7, 10.4, top, (minX + maxX) / 2 - 5, wallH + 0.25, z);
     // 레인 입구 양옆 벽 (기지 → 레인)
-    addBox(world, 6, wallH, maxZ - LANE_HALF, dirt, maxX + 3, wallH / 2, side * (LANE_HALF + (maxZ - LANE_HALF) / 2 + 0.01));
+    addBox(world, 6, wallH + LANE_DROP, maxZ - LANE_HALF, dirt, maxX + 3, (wallH - LANE_DROP) / 2, side * (LANE_HALF + (maxZ - LANE_HALF) / 2 + 0.01));
     addBox(world, 6.4, 0.7, maxZ - LANE_HALF + 0.4, top, maxX + 3, wallH + 0.25, side * (LANE_HALF + (maxZ - LANE_HALF) / 2));
     for (let k = 0; k < 6; k++) addProp('oak', minX + rng() * W, wallH + 0.55, z + (rng() - 0.5) * 6, 0.9 + rng() * 0.5);
   }
   for (let k = 0; k < 5; k++) addProp('oak', minX - 5 + (rng() - 0.5) * 6, wallH + 0.55, minZ + rng() * D, 1 + rng() * 0.5);
+
+
+  // 던지는 절벽: 기지 바닥 끝에서 레인 바닥(-LANE_DROP)까지 수직 벽
+  const cdirt = texMat(0x8a5a33, shadeHex(0x8a5a33, 0.88));
+  const ctop = texMat(0x86e24c, shadeHex(0x86e24c, 0.9));
+  addBox(world, 4, LANE_DROP, LANE_HALF * 2, cdirt, -2, -LANE_DROP / 2 - 0.02, 0);
+  addBox(world, 4.4, 0.5, LANE_HALF * 2 + 0.4, ctop, -2, -0.27, 0);
+  // 절벽 가장자리 양옆: 레인 양쪽 벽 바깥으로 이어지는 흙벽
+  for (const side of [-1, 1]) {
+    addBox(world, 4, LANE_DROP, maxZ - LANE_HALF, cdirt, -2, -LANE_DROP / 2 - 0.02, side * (LANE_HALF + (maxZ - LANE_HALF) / 2));
+  }
 
   // 던지는 발판
   const pad = new THREE.Group();
