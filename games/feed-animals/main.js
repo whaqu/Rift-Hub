@@ -1114,9 +1114,32 @@ function init() {
   let time = 0;
   let hudAcc = 0;
 
+  /* 다른 창/탭에 있어 화면이 멈춰 있던 시간도 실제 시간 기준으로 따라잡기 (철봉 훈련·수익 계속 진행) */
+  let lastWall = Date.now();
+  function catchUp() {
+    const now = Date.now();
+    const gap = Math.min(OFFLINE_CAP_SEC, (now - lastWall) / 1000);
+    if (gap < 1) return;
+    lastWall = now;
+    if (incomeCache == null) incomeCache = totalIncome(save);
+    const g = incomeCache * gap;
+    save.money += g;
+    save.earned += g;
+    if (S.mode === 'train') {
+      S.repT += gap;
+      const reps = Math.floor(S.repT / TRAIN.repInterval);
+      S.repT -= reps * TRAIN.repInterval;
+      S.rep += reps;
+      addXp(BARS[save.bar].xp * reps);
+    }
+  }
+  setInterval(catchUp, 1000); // 숨겨진 탭에서도 최소 1초마다 (브라우저가 더 늦추면 시간 차이만큼 한꺼번에 반영)
+  document.addEventListener('visibilitychange', catchUp);
+
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    lastWall += dt * 1000;
     time += dt;
     S.t += dt;
 
