@@ -368,7 +368,7 @@ async function adminCall(payload) {
     body: JSON.stringify({ password: adminPassword, ...payload }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(res.status === 401 ? 'unauthorized' : data.error || '요청에 실패했습니다.');
+  if (!res.ok) throw new Error(res.status === 401 ? 'unauthorized' : data.error || `server ${res.status}`);
   return data;
 }
 
