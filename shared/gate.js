@@ -21,13 +21,24 @@ const LAUNCH_TTL_MS = 10 * 60 * 1000; // 10분
  * @param {string} gameUrl 이동할 게임 페이지 주소
  */
 export function launchGame(slug, gameUrl) {
-  sessionStorage.setItem(LAUNCH_KEY, JSON.stringify({ slug, t: Date.now() }));
-  window.location.href = gameUrl;
+  // 새 창(탭)에서 열어도 실행 기록이 보이도록 localStorage에 남깁니다 (10분 유효).
+  try {
+    localStorage.setItem(LAUNCH_KEY, JSON.stringify({ slug, t: Date.now() }));
+  } catch {
+    sessionStorage.setItem(LAUNCH_KEY, JSON.stringify({ slug, t: Date.now() }));
+  }
+  // 클릭 직후 호출돼야 팝업 차단에 걸리지 않습니다. 막히면 현재 창에서 이동합니다.
+  const w = window.open(gameUrl, '_blank');
+  if (w) {
+    try { w.opener = null; } catch { /* 무시 */ }
+  } else {
+    window.location.href = gameUrl;
+  }
 }
 
 function isValidLaunch(slug) {
   try {
-    const data = JSON.parse(sessionStorage.getItem(LAUNCH_KEY) || 'null');
+    const data = JSON.parse(localStorage.getItem(LAUNCH_KEY) || sessionStorage.getItem(LAUNCH_KEY) || 'null');
     if (!data || data.slug !== slug) return false;
     return Date.now() - data.t < LAUNCH_TTL_MS;
   } catch {

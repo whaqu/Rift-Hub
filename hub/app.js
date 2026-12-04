@@ -199,7 +199,7 @@ function render() {
 
 function openGame(game) {
   if (game.type === 'local') {
-    // 허브를 통해서만 실행되도록 gate.js에 실행 기록을 남기고 이동합니다.
+    // 허브를 통해서만 실행되도록 gate.js에 실행 기록을 남기고 새 창(탭)에서 엽니다.
     launchGame(game.id, game.path);
   } else {
     window.open(safeHttpUrl(game.url), '_blank', 'noopener,noreferrer');
