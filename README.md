@@ -15,7 +15,8 @@ shared/           모든 허브 게임이 공유하는 모듈
   supabase.js     공유 Supabase 연결 (Rift-Hub 프로젝트, publishable key만 사용)
   guard.js        개발자 도구 차단 (소프트 억제)
   guard-boot.js   허브·모든 게임 <head>에서 guard.js를 켜는 부트스트랩 (localhost에서는 꺼짐, ?guard=1로 강제)
-  arcade.js/css   2D 캔버스 게임 공용 틀 (타이틀·일시정지·게임오버·최고점수·입력 모드)
+  arcade.js/css   2D 캔버스 게임 공용 틀 (타이틀·일시정지·게임오버·최고점수·입력 모드·음소거)
+  fx.js           효과음(WebAudio 합성, 파일 없음) + 파티클/떠오르는 글자/링 + 화면 흔들림 (api.fx / api.sfx)
   render.js       Three.js 렌더러/조명 공용 설정
   quality.js      고품질 / 밸런스 모드
 ```
