@@ -11,6 +11,7 @@ export function newSave() {
   return {
     v: VERSION,
     name: '',
+    owner: null,        // 이 저장이 속한 계정 닉네임 (손님이면 null) — 다른 계정 진행이 섞이지 않게
     money: 0,
     earned: 0,
     level: 1,
@@ -46,6 +47,11 @@ export function adoptSave(data) {
   try {
     if (data && data.v === VERSION) localStorage.setItem(KEY, JSON.stringify(data));
   } catch { /* 무시 */ }
+}
+
+/** 로컬 저장 삭제 (계정이 바뀌었을 때 이전 계정의 진행이 섞이지 않도록) */
+export function clearSave() {
+  try { localStorage.removeItem(KEY); } catch { /* 무시 */ }
 }
 
 export function writeSave(s) {

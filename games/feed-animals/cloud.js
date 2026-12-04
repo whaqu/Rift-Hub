@@ -3,9 +3,11 @@
  * DB 객체 이름: feed_animals_* (supabase/migrations/20261203_feed_animals.sql)
  * 서버 연결이 안 되면 localStorage만으로 계속 동작합니다.
  */
-import { rpc, getDeviceToken } from '../../shared/supabase.js';
+import { rpc } from '../../shared/supabase.js';
+import { getAuthToken } from '../../shared/auth.js';
 
-const token = getDeviceToken();
+// 로그인했으면 계정 세션 토큰(어느 기기에서든 같은 진행), 아니면 이 기기의 손님 토큰
+const token = getAuthToken();
 let board = null;      // { rows, total, me } 마지막 서버 랭킹
 let boardAt = 0;
 let online = false;    // 마지막 서버 호출 성공 여부

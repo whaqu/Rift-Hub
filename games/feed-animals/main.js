@@ -21,7 +21,8 @@ import { buildWorld, buildLeaderboards, drawLeaderboard, makeLabelSprite, SPOTS,
 import {
   createPlayer, posePlayer, createBar, createFood, createAnimal, animateAnimal, applyMutation, updateRainbow,
 } from './models.js';
-import { loadSave, writeSave, adoptSave, animalIncome, plotAnimals, totalIncome } from './save.js';
+import { loadSave, writeSave, adoptSave, clearSave, animalIncome, plotAnimals, totalIncome } from './save.js';
+import { getNickname } from '../../shared/auth.js';
 import { cloud } from './cloud.js';
 import { loadRanking, submitRanking, removeRanking, hasRankingName, topBy } from './ranking.js';
 
@@ -59,8 +60,15 @@ if (requireHubLaunch(SLUG)) boot();
 async function boot() {
   try {
     const srv = await cloud.load();
-    if (srv) {
-      const local = loadSave();
+    const acct = getNickname();          // 로그인한 계정 닉네임 (손님이면 null)
+    const local = loadSave();
+    if (acct) {
+      // 계정은 서버 저장이 기준. 서버에 아직 없으면 이 기기의 손님 진행을 계정으로 올린다.
+      if (srv) adoptSave({ ...srv.save, name: srv.name, owner: acct });
+      else if (local.owner && local.owner !== acct) clearSave(); // 다른 계정의 로컬 진행은 쓰지 않음
+    } else if (local.owner) {
+      clearSave();                       // 로그아웃 상태에서 이전 계정의 진행을 이어받지 않음
+    } else if (srv) {
       const fresh = !local.animals.length && !local.earned;
       if (fresh || (srv.save.earned || 0) > (local.earned || 0)) adoptSave({ ...srv.save, name: srv.name });
     }
@@ -98,6 +106,12 @@ function init() {
 
   /* ───────── 상태 ───────── */
   const save = loadSave();
+  const account = getNickname();         // 로그인했으면 닉네임은 계정 닉네임으로 고정
+  if (account) {
+    if (save.name && save.name !== account) removeRanking(save.name);
+    save.name = account;
+  }
+  save.owner = account;
   if (!save.name) save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
 
   const S = {
@@ -166,7 +180,9 @@ function init() {
     cloud.sync(save.name, save).then(onSynced);
   }
   function onSynced(r) {
-    if (r && r.error === 'name_taken') { // 서버에 같은 닉네임이 이미 있음 → 새 손님 이름으로
+    if (r && r.error === 'name_taken' && account) {
+      toast('계정 닉네임이 다른 기록과 겹쳐요. 허브에서 문의해 주세요.');
+    } else if (r && r.error === 'name_taken') { // 서버에 같은 닉네임이 이미 있음 → 새 손님 이름으로
       save.name = '손님' + Math.floor(1000 + Math.random() * 9000);
       toast(`닉네임이 겹쳐서 ${save.name}(으)로 바꿨어요`);
       persist();
@@ -812,6 +828,10 @@ function init() {
       render() {
         const out = [];
         const nameRow = h('div', 'field');
+        if (account) {
+          // 로그인 상태: 닉네임은 허브 계정 닉네임으로 고정
+          out.push(h('div', 'zoneHead', '닉네임 (랭킹에 표시)'), h('div', 'note', `👤 ${account} — 허브 계정 닉네임이에요. 어느 기기에서든 이 계정으로 로그인하면 진행을 이어서 할 수 있어요.`));
+        }
         const input = h('input');
         input.value = save.name;
         input.maxLength = 12;
@@ -829,7 +849,10 @@ function init() {
           persist();
         };
         nameRow.append(input, ok);
-        out.push(h('div', 'zoneHead', '닉네임 (랭킹에 표시)'), nameRow);
+        if (!account) {
+          out.push(h('div', 'zoneHead', '닉네임 (랭킹에 표시)'), nameRow);
+          out.push(h('div', 'note', '💡 허브에서 회원가입/로그인하면 어느 기기에서든 이 진행을 이어서 할 수 있어요. 같은 닉네임으로 가입하면 지금 진행을 그대로 이어받아요.'));
+        }
         out.push(h('div', 'zoneHead', '그래픽 품질'));
         Object.entries(QUALITY_PRESETS).forEach(([key, q]) => {
           out.push(mkRow({
@@ -851,7 +874,7 @@ function init() {
         };
         out.push(h('div', 'zoneHead', '데이터'), reset);
         out.push(h('div', 'note', cloud.online
-          ? '진행 상황과 랭킹이 서버에 저장됩니다. (이 기기 기준 · 다른 기기와는 연결되지 않아요)'
+          ? (account ? '진행 상황과 랭킹이 계정에 저장됩니다. 다른 기기에서 같은 계정으로 로그인하면 이어서 할 수 있어요.' : '진행 상황과 랭킹이 서버에 저장됩니다. (손님 기록은 이 기기 기준 · 허브에서 로그인하면 다른 기기에서도 이어서 할 수 있어요)')
           : '서버에 연결되지 않아 이 브라우저에만 저장 중이에요. 연결되면 자동으로 올라갑니다.'));
         return out;
       },

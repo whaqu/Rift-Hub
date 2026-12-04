@@ -51,5 +51,15 @@ npx serve .
 - 새 게임을 추가하면 마이그레이션(`supabase/migrations/날짜_<slug>.sql`)에 테이블·함수를 모두 같은 접두사로 만듭니다.
 - 모든 테이블은 RLS를 켜고 정책을 두지 않습니다. 클라이언트는 테이블에 직접 접근하지 않고 `security definer` RPC만 호출합니다. (`shared/supabase.js`의 `rpc()`)
 - 본인 확인은 로그인 대신 **기기 토큰**을 씁니다. 토큰은 브라우저 localStorage(`rift:device-token`)에만 있고, 서버에는 SHA-256 해시만 저장됩니다(`hub_devices`). 모든 게임이 공유합니다.
+
+### 계정 (닉네임 + 비밀번호, 이메일 없음)
+
+- 허브 상단 "로그인"에서 가입/로그인합니다. 서버는 `hub_accounts`(bcrypt 해시) / `hub_sessions`(토큰 해시)에 저장하고 RPC(`hub_register`, `hub_login`, `hub_me`, `hub_logout`, `hub_change_password`)로만 접근합니다. 마이그레이션: `supabase/migrations/20261204_hub_accounts.sql`
+- 계정마다 `hub_devices` 행이 하나 있고, 로그인 토큰은 그 행(`device_id`)으로 풀립니다. 게임 RPC는 기존처럼 `p_token`만 받으면 되고, 어느 기기에서든 같은 진행을 이어갑니다.
+- 게임에서 쓰는 법: `import { getAuthToken, getNickname } from '../../shared/auth.js'` — 서버 호출에는 `getAuthToken()`(로그인 안 했으면 손님 기기 토큰), 표시 이름은 `getNickname()`(로그인 안 했으면 `null`).
+- 같은 닉네임으로 가입하면 그 닉네임으로 진행 중이던 손님 기록을 이어받습니다(`hub_claimable_device`). **새 게임이 닉네임을 따로 저장하면 `hub_nickname_taken` / `hub_claimable_device`에 그 게임 테이블을 추가**하세요.
+- 로컬 저장은 계정별로 섞이지 않게 `owner`(계정 닉네임)를 함께 저장합니다.
+- 비밀번호는 이메일이 없어 복구할 수 없습니다. 5번 틀리면 2분간 잠깁니다.
+
 - 서버가 안 되면 게임은 localStorage만으로 계속 동작해야 합니다.
 - 서버 검증은 "그럴듯한지" 확인하는 수준입니다. 예: feed-animals는 총 수익 증가량이 (경과 시간 × 기지 수익률)을 넘으면 랭킹에서 제외합니다. 돈이 오가는 거래 등은 서버가 상태를 직접 계산하는 방식으로 따로 만들어야 합니다.

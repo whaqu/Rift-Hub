@@ -281,3 +281,27 @@ main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding-bottom: 80
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
   .card { transform: none !important; }
 }
+
+/* ───────── 계정 ───────── */
+.account-btn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 42px; padding: 0 20px; }
+.account-btn.logged-in { background: rgba(255,255,255,0.1); border: 1px solid rgba(139,107,255,0.6); box-shadow: 0 0 18px rgba(139,107,255,0.3); }
+#account-modal .acc-view { display: none; flex-direction: column; gap: 14px; }
+#account-modal[data-view="login"] .acc-view[data-view="login"],
+#account-modal[data-view="register"] .acc-view[data-view="register"],
+#account-modal[data-view="profile"] .acc-view[data-view="profile"] { display: flex; }
+.tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); }
+.tabs[hidden], .tab[hidden] { display: none; }
+.tab { flex: 1; height: 38px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: #fff; background: linear-gradient(120deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 16px rgba(139,107,255,0.45); }
+#account-modal[data-view="profile"] .tabs { display: none; }
+.hint.warn { color: #ffd9a0; padding: 10px 12px; border-radius: 12px; background: rgba(255,170,60,0.1); border: 1px solid rgba(255,170,60,0.25); }
+.profile-name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; }
+.profile-dot { width: 12px; height: 12px; border-radius: 50%; background: #5dffa8; box-shadow: 0 0 12px #5dffa8; }
+.pw-form { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.1); }
+.pw-form h3 { margin: 0; font-size: 14px; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 32px; z-index: 80; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 12px 22px; border-radius: 999px; font-size: 14px; font-weight: 600; background: rgba(24,20,48,0.8); border: 1px solid var(--glass-border); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+.toast.show { animation: toast-in .35s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+
+.modal-actions .btn-danger { height: 42px; padding: 0 20px; font-size: 14px; }

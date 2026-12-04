@@ -27,6 +27,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="게임 검색" autocomplete="off" />
     </label>
+    <button id="account-btn" class="btn btn-accent account-btn" type="button" aria-haspopup="dialog">로그인</button>
   </header>
 
   <main>
@@ -119,6 +120,75 @@
     </form>
   </div>
 
+  <!-- 계정: 로그인 / 회원가입 / 내 계정 -->
+  <div id="account-modal" class="modal" data-view="login" hidden>
+    <div class="modal-backdrop" data-close-account></div>
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-label="계정">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" data-tab="login" role="tab">로그인</button>
+        <button type="button" class="tab" data-tab="register" role="tab">회원가입</button>
+      </div>
+
+      <form id="login-form" class="acc-view" data-view="login" novalidate>
+        <p class="hint">리프트 허브 계정으로 로그인하면 어느 기기에서든 게임 진행을 이어서 할 수 있어요.</p>
+        <label><span>닉네임</span>
+          <input name="nickname" type="text" maxlength="12" autocomplete="username" required />
+        </label>
+        <label><span>비밀번호</span>
+          <input name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="submit" class="btn btn-accent">로그인</button>
+        </div>
+      </form>
+
+      <form id="register-form" class="acc-view" data-view="register" novalidate>
+        <p class="hint">이메일 없이 닉네임과 비밀번호만으로 만들어요. 게임에서도 이 닉네임이 그대로 쓰여요.</p>
+        <label><span>닉네임 (한글·영문·숫자·_ 2~12자)</span>
+          <input name="nickname" type="text" maxlength="12" autocomplete="username" required />
+        </label>
+        <label><span>비밀번호 (6자 이상)</span>
+          <input name="password" type="password" autocomplete="new-password" required />
+        </label>
+        <label><span>비밀번호 확인</span>
+          <input name="password2" type="password" autocomplete="new-password" required />
+        </label>
+        <p class="hint warn">⚠ 이메일이 없어서 비밀번호를 잃어버리면 찾을 수 없어요. 꼭 기억해 두세요.<br />
+          이미 같은 닉네임으로 게임을 하고 있었다면, 그 진행을 이어받아요.</p>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="submit" class="btn btn-accent">가입하기</button>
+        </div>
+      </form>
+
+      <div class="acc-view" data-view="profile">
+        <p class="profile-name"><span class="profile-dot" aria-hidden="true"></span><b id="profile-nick"></b></p>
+        <p class="hint">로그인 중이에요. 게임에서 이 닉네임으로 플레이돼요.</p>
+        <form id="pw-form" class="pw-form" novalidate>
+          <h3>비밀번호 변경</h3>
+          <label><span>현재 비밀번호</span>
+            <input name="old" type="password" autocomplete="current-password" required />
+          </label>
+          <label><span>새 비밀번호 (6자 이상)</span>
+            <input name="next" type="password" autocomplete="new-password" required />
+          </label>
+          <p class="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn">변경하기</button>
+        </form>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="button" id="logout-btn" class="btn btn-danger">로그아웃</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
   <script type="module" src="hub/app.js"></script>
+  <script type="module" src="hub/account.js"></script>
 </body>
 </html>
