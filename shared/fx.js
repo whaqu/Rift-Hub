@@ -58,16 +58,84 @@ const SFX = {
   perfect: (p) => { tone({ f: note(p + 4), t: 0.22, type: 'sine', vol: 0.16 }); tone({ f: note(p + 7), t: 0.3, type: 'triangle', vol: 0.1, delay: 0.05 }); },
   whoosh: () => noise({ t: 0.18, vol: 0.12, freq: 2000 }),
   over: () => { [7, 5, 2, 0].forEach((n, i) => tone({ f: note(n), t: 0.22, type: 'triangle', vol: 0.13, delay: i * 0.13 })); },
+  beat: () => { tone({ f: 70, f2: 45, t: 0.14, type: 'sine', vol: 0.22 }); tone({ f: 70, f2: 45, t: 0.14, type: 'sine', vol: 0.16, delay: 0.16 }); },
   fanfare: () => { [0, 2, 4, 7, 9, 12].forEach((n, i) => tone({ f: note(n + 5), t: 0.16, type: 'square', vol: 0.08, delay: i * 0.08 })); },
 };
 export const sfx = { play(name, p = 0) { try { SFX[name]?.(p); } catch { /* 소리 실패는 무시 */ } } };
 
+
+/* ───────── 배경 비트 (합성, 파일 없음) — 강도(0~1)에 따라 템포·악기가 늘어난다 ───────── */
+const MUS = { on: false, timer: 0, next: 0, step: 0, inten: 0, root: 110, master: null };
+const SCALE = [0, 3, 5, 7, 10]; // 마이너 펜타토닉
+function musicNote(semi) { return MUS.root * 2 ** (semi / 12); }
+function mTone(f, t0, t, type, vol, lp) {
+  const a = ac; const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + t);
+  let n = o;
+  if (lp) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
+  n.connect(g); g.connect(MUS.master); o.start(t0); o.stop(t0 + t + 0.05);
+}
+function mKick(t0) {
+  const a = ac; const o = a.createOscillator(), g = a.createGain();
+  o.frequency.setValueAtTime(150, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.14);
+  g.gain.setValueAtTime(0.5, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+  o.connect(g); g.connect(MUS.master); o.start(t0); o.stop(t0 + 0.2);
+}
+function mHat(t0, vol) {
+  const a = ac, len = Math.floor(a.sampleRate * 0.04), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = a.createBufferSource(); s.buffer = buf;
+  const fl = a.createBiquadFilter(); fl.type = 'highpass'; fl.frequency.value = 7000;
+  const g = a.createGain(); g.gain.value = vol;
+  s.connect(fl); fl.connect(g); g.connect(MUS.master); s.start(t0);
+}
+function mSnare(t0) {
+  const a = ac, len = Math.floor(a.sampleRate * 0.12), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = a.createBufferSource(); s.buffer = buf;
+  const fl = a.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 1800;
+  const g = a.createGain(); g.gain.value = 0.35;
+  s.connect(fl); fl.connect(g); g.connect(MUS.master); s.start(t0);
+}
+const BASS = [0, 0, 3, 0, 5, 0, 3, 7];
+function musicStep() {
+  const a = ac; if (!a || muted) return;
+  const inten = MUS.inten, bpm = 104 + 62 * inten, dur = 60 / bpm / 4;
+  while (MUS.next < a.currentTime + 0.12) {
+    const st = MUS.step, t0 = MUS.next, bar = Math.floor(st / 16) % 4, i = st % 16;
+    if (i % 4 === 0) mKick(t0);                                  // 4분 킥
+    if (inten > 0.25 && i % 8 === 4) mSnare(t0);                 // 스네어
+    if (inten > 0.1 && i % 2 === 1) mHat(t0, 0.05 + 0.05 * inten); // 하이햇
+    if (inten > 0.55 && i % 4 === 2) mHat(t0, 0.08);
+    if (i % 2 === 0) { const b = BASS[(i / 2 + bar * 2) % 8]; mTone(musicNote(b - 12), t0, dur * 1.8, 'sawtooth', 0.11, 420 + 700 * inten); }
+    if (inten > 0.45 && i % 2 === 0) { const sc = SCALE[(i / 2 + bar * 3) % 5] + 12; mTone(musicNote(sc), t0, dur * 1.2, 'square', 0.035 + 0.02 * inten, 2400); }
+    if (inten > 0.75 && i % 4 === 3) mTone(musicNote(SCALE[(bar + i) % 5] + 24), t0, dur, 'triangle', 0.05, 5000);
+    MUS.next += dur; MUS.step++;
+  }
+}
+export const music = {
+  start(root = 110) {
+    const a = audio(); if (!a) return;
+    if (!MUS.master) { MUS.master = a.createGain(); MUS.master.connect(a.destination); }
+    MUS.master.gain.value = 0.2; MUS.root = root;
+    MUS.on = true; MUS.step = 0; MUS.next = a.currentTime + 0.06; MUS.inten = 0.1;
+    clearInterval(MUS.timer); MUS.timer = setInterval(musicStep, 30);
+  },
+  stop() { MUS.on = false; clearInterval(MUS.timer); if (MUS.master && ac) { MUS.master.gain.cancelScheduledValues(ac.currentTime); MUS.master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); } },
+  setIntensity(v) { MUS.inten += (Math.max(0, Math.min(1, v)) - MUS.inten) * 0.08; },
+  duck() { if (MUS.master && ac) { MUS.master.gain.setTargetAtTime(0.06, ac.currentTime, 0.01); MUS.master.gain.setTargetAtTime(0.2, ac.currentTime + 0.12, 0.12); } },
+};
+
 /** 연출 관리자 — 화면 좌표(css px) 기준 */
 export function createFx() {
-  const parts = [], texts = [], rings = [];
+  const parts = [], texts = [], rings = [], banners = [];
   const fx = {
-    shakeAmt: 0,
-    clear() { parts.length = 0; texts.length = 0; rings.length = 0; fx.shakeAmt = 0; },
+    shakeAmt: 0, flashA: 0, flashCol: '#fff', punchAmt: 0,
+    clear() { parts.length = 0; texts.length = 0; rings.length = 0; banners.length = 0; fx.shakeAmt = 0; fx.flashA = 0; fx.punchAmt = 0; },
+    flash(col = '#fff', a = 0.35) { fx.flashCol = col; fx.flashA = Math.max(fx.flashA, a); },
+    punch(a = 0.04) { fx.punchAmt = Math.max(fx.punchAmt, a); },
+    banner(str, col = '#ffd84a', sub = '') { banners.push({ str, sub, col, t: 0, life: 1.3 }); if (banners.length > 3) banners.shift(); },
     shake(n) { fx.shakeAmt = Math.min(24, Math.max(fx.shakeAmt, n)); },
     burst(x, y, o = {}) {
       const n = o.n ?? 10, sp = o.speed ?? 140, cols = Array.isArray(o.color) ? o.color : [o.color ?? '#fff'];
@@ -87,7 +155,25 @@ export function createFx() {
       for (let i = texts.length - 1; i >= 0; i--) if (texts[i].life <= 0) texts.splice(i, 1);
       for (const r of rings) r.t += dt;
       for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t >= rings[i].life) rings.splice(i, 1);
+      for (const b of banners) b.t += dt;
+      for (let i = banners.length - 1; i >= 0; i--) if (banners[i].t >= banners[i].life) banners.splice(i, 1);
+      fx.flashA *= Math.max(0, 1 - dt * 5); if (fx.flashA < 0.01) fx.flashA = 0;
+      fx.punchAmt *= Math.max(0, 1 - dt * 7); if (fx.punchAmt < 0.002) fx.punchAmt = 0;
       fx.shakeAmt *= Math.max(0, 1 - dt * 9); if (fx.shakeAmt < 0.2) fx.shakeAmt = 0;
+    },
+    drawOverlay(ctx, w, h) {
+      if (fx.flashA > 0) { ctx.globalAlpha = Math.min(0.85, fx.flashA); ctx.fillStyle = fx.flashCol; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
+      ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      for (const b of banners) {
+        const k = b.t / b.life, pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.55 : k < 0.28 ? 1.15 - (k - 0.15) / 0.13 * 0.15 : 1;
+        ctx.globalAlpha = k > 0.75 ? Math.max(0, (1 - k) / 0.25) : 1;
+        ctx.save(); ctx.translate(w / 2, h * 0.27); ctx.scale(pop, pop);
+        ctx.font = `900 ${Math.min(64, w * 0.11)}px system-ui, sans-serif`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,10,30,.9)';
+        ctx.strokeText(b.str, 0, 0); ctx.fillStyle = b.col; ctx.fillText(b.str, 0, 0);
+        if (b.sub) { ctx.font = '800 20px system-ui, sans-serif'; ctx.lineWidth = 5; ctx.strokeText(b.sub, 0, 30); ctx.fillStyle = '#fff'; ctx.fillText(b.sub, 0, 30); }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     },
     draw(ctx) {
       for (const r of rings) {

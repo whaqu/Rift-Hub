@@ -102,6 +102,7 @@ function update(dt, api) {
   }
   if (S.fever > 0) { S.fever -= dt; if (S.fever <= 0) { S.fever = 0; S.banner = { t: '피버 종료', life: 1 }; } }
   else {
+    api.danger = clamp((0.3 - S.time) / 0.3, 0, 1); api.rush = S.fever > 0 ? 0.8 : 0; api.intensity = clamp(S.n / 200 + (S.fever > 0 ? 0.35 : 0) + S.combo / 80 + api.danger * 0.3, 0, 1);
     const drain = Math.min(0.58, 0.2 + S.n * 0.0009);
     S.time -= drain * dt;
     if (S.time <= 0) { S.time = 0; S.timeout = true; S.dead = { t: 0, dir: S.face, vy: -100 }; api.sfx.play('hurt'); api.fx.shake(8); }

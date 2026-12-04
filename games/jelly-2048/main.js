@@ -14,7 +14,7 @@ let S, A, uid = 1, layoutCache;
 
 function reset(api) {
   A = api;
-  S = { tiles: [], undo: 3, hammer: 1, hammerMode: false, history: [], stuck: false, best: 0, banner: null, reached: new Set(), t: 0, lastGain: 0 };
+  S = { tiles: [], undo: 3, hammer: 1, hammerMode: false, history: [], stuck: false, best: 0, banner: null, reached: new Set(), t: 0, lastGain: 0, timer: 4.2, tMax: 4.2, chain: 0, chainT: 0, push: 0 };
   addTile(); addTile();
 }
 const live = () => S.tiles.filter((t) => !t.dead);
@@ -58,14 +58,18 @@ function move(dir, api) {
   }
   for (const t of S.tiles) t.merged = false;
   if (!changed) { api.fx.shake(2); return; }
+  S.timer = S.tMax; S.push = 1;
   S.history.push(before); if (S.history.length > 3) S.history.shift();
   if (gained) {
-    api.addScore(gained * (merges > 1 ? 1 + 0.25 * (merges - 1) : 1));
+    S.chain = S.chainT > 0 ? S.chain + 1 : 1; S.chainT = 1.8;
+    api.addScore(gained * (merges > 1 ? 1 + 0.25 * (merges - 1) : 1) * (1 + Math.min(1.5, (S.chain - 1) * 0.1)));
+    if ([4, 8, 12, 20].includes(S.chain)) { api.fx.banner(`${S.chain} CHAIN!`, '#ffe27a', '연속으로 합쳤어요'); api.fx.flash('#ffe27a', 0.25); api.sfx.play('levelup'); }
     S.lastGain = gained;
     if (merges >= 2) { const [bx, by] = boardOrigin(); api.fx.text(bx + boardSize() / 2, by - 18, `${merges}연속 합치기!`, { color: '#ffe27a', size: 22 }); }
     api.sfx.play('merge', Math.log2(topMerge));
+    if (topMerge >= 128) { api.hitStop(0.06); api.fx.punch(0.03); }
     if (topMerge >= 256) { api.fx.shake(Math.min(14, Math.log2(topMerge))); api.vibrate(30); } else api.vibrate(10);
-    for (const v of [128, 512, 1024, 2048, 4096, 8192]) if (topMerge >= v && !S.reached.has(v)) { S.reached.add(v); S.banner = { t: MILESTONES[v], life: 2.4 }; api.sfx.play('fanfare'); }
+    for (const v of [128, 512, 1024, 2048, 4096, 8192]) if (topMerge >= v && !S.reached.has(v)) { S.reached.add(v); api.fx.banner(String(v), '#ffe27a', MILESTONES[v]); api.fx.flash('#fff', 0.45); api.slowmo(0.4, 0.4); api.sfx.play('fanfare'); }
   } else api.sfx.play('whoosh');
   addTile();
   checkStuck(api);
@@ -113,6 +117,23 @@ function buttons() {
 
 function update(dt, api) {
   A = api; S.t += dt;
+  S.chainT = Math.max(0, S.chainT - dt); if (S.chainT <= 0) S.chain = 0;
+  S.push = Math.max(0, S.push - dt * 6);
+  // 제한 시간: 오래 고민하면 방해 젤리가 생긴다
+  const hi = Math.max(2, ...live().map((t) => t.v));
+  S.tMax = clamp(4.2 - (Math.log2(hi) - 3) * 0.3, 1.9, 4.2);
+  if (!S.stuck && !S.hammerMode && api.score + api.time > 0) {
+    S.timer -= dt;
+    if (S.timer <= 0) {
+      S.timer = S.tMax;
+      if (cellsFree().length) { addTile(); api.sfx.play('hurt'); api.fx.shake(6); api.fx.flash('#ff2d55', 0.2); api.fx.text(api.w / 2, boardOrigin()[1] - 18, '시간 초과! 방해 젤리', { color: '#ff6b81', size: 20 }); }
+      checkStuck(api);
+    }
+  }
+  const free = cellsFree().length;
+  api.danger = clamp((3 - free) / 3, 0, 1) * 0.7 + (S.timer < 1 && !S.stuck ? 0.3 : 0);
+  api.intensity = clamp((16 - free) / 14 + (1 - S.timer / S.tMax) * 0.3 + S.chain / 14, 0, 1);
+  api.rush = S.chain >= 4 ? 0.5 : 0;
   for (const t of S.tiles) {
     const k = Math.min(1, dt * 18);
     t.x += (t.c - t.x) * k; t.y += (t.r - t.y) * k;
@@ -164,6 +185,7 @@ function draw(ctx, api) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(px, py, pw, 12, 6); ctx.fill();
   ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.roundRect(px, py, Math.max(12, pw * clamp(Math.log2(best) / Math.log2(goal), 0, 1)), 12, 6); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`목표 ${goal}`, api.w / 2, py - 6);
+  { const tw = Math.min(sz, 380), tx = (api.w - tw) / 2, ty = oy - 16, k = clamp(S.timer / S.tMax, 0, 1); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(tx, ty, tw, 5); ctx.fillStyle = k < 0.3 ? '#ff4d6d' : k < 0.6 ? '#ffb347' : '#6dff8b'; ctx.fillRect(tx, ty, tw * k, 5); }
   for (const b of buttons()) {
     ctx.fillStyle = b.on ? (b.id === 'hammer' && S.hammerMode ? '#ffb347' : 'rgba(255,255,255,.92)') : 'rgba(255,255,255,.2)';
     ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
@@ -177,11 +199,11 @@ function draw(ctx, api) {
 const KEYDIR = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' };
 runArcade({
   debugState: () => S,
-  slug: 'jelly-2048',
+  slug: 'jelly-2048', musicRoot: 116.5,
   title: '젤리 2048',
   tag: '퍼즐',
   accent: '#ff8fab',
-  desc: '말랑말랑 젤리를 밀어 같은 숫자끼리 합치세요. 되돌리기·망치로 위기를 넘기고 2048 젤리에 도전!',
+  desc: '제한 시간 안에 밀어라! 늦으면 방해 젤리가 생기고, 연속으로 합치면 CHAIN 보너스. 말랑말랑 젤리를 밀어 같은 숫자끼리 합치세요. 되돌리기·망치로 위기를 넘기고 2048 젤리에 도전!',
   howKb: '방향키 / WASD: 젤리 밀기 · Z: 되돌리기 · H: 망치 · P: 일시정지',
   howTouch: '화면을 스와이프해서 젤리 밀기 · 아래 버튼으로 되돌리기 / 망치',
   reset, update, draw,

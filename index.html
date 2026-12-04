@@ -39,7 +39,10 @@
     </section>
 
     <section class="toolbar" aria-label="필터">
-      <div id="tags" class="tags"></div>
+      <div class="cat">
+        <button type="button" id="cat-btn" class="cat-btn" aria-haspopup="true" aria-expanded="false"><span class="cat-ico">☰</span><span id="cat-label">카테고리: 전체</span><span class="cat-caret">▾</span></button>
+        <div id="tags" class="cat-panel" role="menu" hidden></div>
+      </div>
       <div class="count"><span id="count"></span><span id="count-label" hidden>개의 게임</span></div>
     </section>
 

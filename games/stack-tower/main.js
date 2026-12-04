@@ -23,7 +23,7 @@ function nextBlock(api) {
   const top = S.stack[S.stack.length - 1], n = S.stack.length;
   S.dir = n % 2 ? 1 : -1;
   S.cur = { x: S.dir > 0 ? -top.w * 0.2 : api.w - top.w * 0.8, w: top.w, hue: (top.hue + 9) % 360 };
-  S.speed = Math.min(560, 200 + n * 7.5);
+  S.speed = Math.min(700, 210 + n * 10) * (S.perfect >= 5 ? 1.12 : 1);
 }
 
 function drop(api) {
@@ -34,7 +34,7 @@ function drop(api) {
   const baseY = api.h - 110;
   if (overlap <= 0) {
     S.cut.push({ x: c.x, y: yOf(n), w: c.w, vy: 0, vx: S.dir * 40, rot: 0, vr: S.dir * 1.4, hue: c.hue, life: 1.4 });
-    S.cur = null; S.over = true; api.fx.shake(10); api.sfx.play('hurt');
+    S.cur = null; S.over = true; api.impact('#ff2d55', 1.4); api.sfx.play('hurt');
     api.gameOver(`${n - 1}층까지 쌓았어요!`); return;
   }
   const sy = baseY + S.cam + yOf(n) - H / 2;
@@ -42,24 +42,29 @@ function drop(api) {
     S.perfect++; S.flash = 0.3;
     const grow = S.perfect >= 3 ? Math.min(10, S.w0 - top.w) : 0;
     S.stack.push({ x: top.x - grow / 2, w: top.w + grow, hue: c.hue });
-    api.addScore(3 + Math.min(S.perfect, 10) * 2);
+    api.addScore((3 + Math.min(S.perfect, 10) * 2) * (S.perfect >= 5 ? 2 : 1));
+    api.hitStop(0.05); api.fx.punch(0.02 + Math.min(0.04, S.perfect * 0.004)); api.fx.shake(2 + Math.min(8, S.perfect));
+    if (S.perfect === 5) { api.fx.banner('🔥 FEVER!', '#ff9f43', '점수 2배 · 더 빨라짐'); api.fx.flash('#ff9f43', 0.4); api.sfx.play('levelup'); }
+    else if (S.perfect === 10 || S.perfect === 15 || S.perfect === 20) { api.fx.banner(`PERFECT x${S.perfect}`, '#ffe66d', '신의 타이밍!'); api.fx.flash('#ffe66d', 0.35); api.sfx.play('fanfare'); }
     api.sfx.play('perfect', S.perfect); api.vibrate(12);
     api.fx.ring(top.x + top.w / 2, sy, { r: top.w * 0.8, color: '#fff', width: 5 });
     api.fx.burst(top.x + top.w / 2, sy, { n: 16, color: ['#fff', '#ffe66d'], speed: 200, g: 240, size: 4, spread: Math.PI, angle: -Math.PI / 2 });
     api.fx.text(api.w / 2, api.h * 0.3, S.perfect >= 2 ? `PERFECT x${S.perfect}` : 'PERFECT!', { color: '#ffe66d', size: 30 });
     S.pulse = { t: 0, x: top.x - grow / 2, w: top.w + grow, y: yOf(n) };
   } else {
+    if (S.perfect >= 5) { api.fx.text(api.w / 2, api.h * 0.32, 'FEVER 종료', { color: '#9fb4ff', size: 22 }); api.slowmo(0.5, 0.2); }
     S.perfect = 0;
     const cutX = c.x < top.x ? c.x : top.x + top.w, cutW = c.x < top.x ? top.x - c.x : c.x + c.w - (top.x + top.w);
     S.cut.push({ x: cutX, y: yOf(n), w: cutW, vy: 0, vx: (c.x < top.x ? -1 : 1) * 60, rot: 0, vr: (c.x < top.x ? -1 : 1) * 1.8, hue: c.hue, life: 1.4 });
     S.stack.push({ x: left, w: overlap, hue: c.hue });
     api.addScore(1 + Math.floor(n / 12));
-    api.sfx.play('step', n); api.fx.shake(2);
+    api.sfx.play('step', n); api.fx.shake(3); api.hitStop(0.03);
+    if (overlap < S.w0 * 0.2) api.fx.text(api.w / 2, api.h * 0.3, '위험! 블록이 좁아요', { color: '#ff6b81', size: 22 });
     api.fx.burst(left + overlap / 2, sy, { n: 6, color: `hsl(${c.hue} 80% 70%)`, speed: 110, g: 300, size: 3, spread: Math.PI, angle: -Math.PI / 2 });
   }
   const floors = S.stack.length - 1;
   if (floors % 10 === 0) {
-    S.bannerT = { t: `${floors}층 돌파!`, life: 2 }; api.sfx.play('fanfare'); api.addScore(floors);
+    api.fx.banner(`${floors}층 돌파!`, '#ffe66d', `+${floors}점`); api.fx.flash('#fff', 0.35); api.slowmo(0.45, 0.35); api.sfx.play('fanfare'); api.addScore(floors);
     api.fx.burst(api.w / 2, api.h * 0.35, { n: 70, color: ['#ffe66d', '#ff7ad9', '#6dff8b', '#4dd6ff'], speed: 340, g: 260, size: 5, life: 1.3 });
   }
   S.camT = Math.max(0, (S.stack.length - 6) * H);
@@ -68,6 +73,8 @@ function drop(api) {
 
 function update(dt, api) {
   A = api; S.t += dt;
+  { const tw = S.stack[S.stack.length - 1].w; api.danger = tw < S.w0 * 0.22 ? 0.6 : tw < S.w0 * 0.35 ? 0.3 : 0;
+    api.intensity = clamp((S.stack.length - 1) / 45 + S.perfect / 12, 0, 1); api.rush = S.perfect >= 5 ? clamp(0.4 + (S.perfect - 5) * 0.1, 0, 1) : 0; }
   const c = S.cur;
   if (c) {
     const spd = S.speed * (S.stack.length > 25 ? 1 + Math.sin(S.t * 1.7) * 0.18 : 1);
@@ -136,11 +143,11 @@ function draw(ctx, api) {
 }
 
 runArcade({
-  slug: 'stack-tower',
+  slug: 'stack-tower', musicRoot: 123.5,
   title: '스택 타워',
   tag: '타이밍',
   accent: '#ffd84a',
-  desc: '움직이는 블록을 딱 맞춰 쌓아 노을 하늘에서 우주까지! 완벽하게 맞추면 연속 보너스와 함께 블록이 다시 커져요.',
+  desc: '점점 빨라지는 블록! PERFECT 5연속이면 FEVER — 점수 2배! 움직이는 블록을 딱 맞춰 쌓아 노을 하늘에서 우주까지! 완벽하게 맞추면 연속 보너스와 함께 블록이 다시 커져요.',
   howKb: '스페이스 / 클릭 / ↓: 블록 내려놓기 · P: 일시정지',
   howTouch: '화면을 탭해서 블록 내려놓기',
   reset, update, draw,

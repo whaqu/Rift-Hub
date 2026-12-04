@@ -331,3 +331,17 @@ main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding-bottom: 80
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px); } }
 
 .modal-actions .btn-danger { height: 42px; padding: 0 20px; font-size: 14px; }
+
+/* 카테고리 필터 */
+.cat { position: relative; }
+.cat-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; backdrop-filter: blur(8px); }
+.cat-btn:hover { background: rgba(255,255,255,0.12); }
+.cat-btn.on { color: #fff; border-color: transparent; background: linear-gradient(120deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 18px rgba(139,107,255,0.45); }
+.cat-btn:focus-visible, .cat-item:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.cat-caret { opacity: .7; font-size: 12px; }
+.cat-panel { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; min-width: 220px; max-height: 60vh; overflow: auto; padding: 8px; border-radius: 16px; background: rgba(18,16,40,0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 18px 50px rgba(0,0,0,0.5); backdrop-filter: blur(14px); }
+.cat-panel[hidden] { display: none; }
+.cat-item { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.cat-item em { font-style: normal; font-size: 12px; opacity: .6; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 999px; }
+.cat-item:hover { background: rgba(255,255,255,0.09); }
+.cat-item.active { background: linear-gradient(120deg, rgba(139,107,255,0.55), rgba(90,170,255,0.45)); color: #fff; }

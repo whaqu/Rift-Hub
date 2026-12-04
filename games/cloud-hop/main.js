@@ -11,7 +11,7 @@ function reset(api) {
   A = api;
   S = {
     p: { x: api.w / 2, y: api.h - 130, vx: 0, vy: -JUMP, face: 1, fly: 0, flyKind: '', shield: false, squash: 0, t: 0 },
-    plats: [], coins: [], items: [], enemies: [], camY: 0, y0: api.h - 130, minY: api.h - 130, topY: api.h - 60, bonus: 0, nextEnemy: -600, ms: 0, banner: null,
+    plats: [], coins: [], items: [], enemies: [], camY: 0, y0: api.h - 130, minY: api.h - 130, topY: api.h - 60, bonus: 0, nextEnemy: -600, ms: 0, banner: null, storm: api.h + 700, chain: 0, lastM: 0,
     stars: Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.3, 1) })),
     clouds: Array.from({ length: 10 }, () => ({ x: Math.random(), y: Math.random(), s: rand(0.7, 1.7) })),
   };
@@ -49,7 +49,7 @@ function genPlat(api) {
 function hurt(api) {
   if (S.p.fly > 0) return;
   if (S.p.shield) { S.p.shield = false; api.sfx.play('boom'); api.fx.shake(8); const [x, y] = [S.p.x, S.p.y - S.camY]; api.fx.ring(x, y, { r: 70, color: '#7ad8ff' }); S.p.vy = -JUMP * 0.8; return; }
-  api.fx.shake(14); api.vibrate(80); api.fx.burst(S.p.x, S.p.y - S.camY, { n: 24, color: ['#ffb347', '#fff'], speed: 220, g: 400 });
+  api.impact('#ff2d55', 1.3); api.vibrate(80); api.fx.burst(S.p.x, S.p.y - S.camY, { n: 24, color: ['#ffb347', '#fff'], speed: 220, g: 400 });
   api.gameOver('부딪혔어요!');
 }
 
@@ -76,7 +76,7 @@ function update(dt, api) {
     if (p.vy > 0) for (const pl of S.plats) {
       if (pl.gone || pl.fade < 0.3) continue;
       if (prevY + 14 <= pl.y + 2 && p.y + 14 >= pl.y && p.x > pl.x - 8 && p.x < pl.x + pl.w + 8) {
-        const sx = p.x, sy = pl.y - S.camY;
+        const sx = p.x, sy = pl.y - S.camY; S.chain = 0;
         if (pl.type === 'break') { pl.gone = true; api.sfx.play('break', 3); api.fx.burst(pl.x + pl.w / 2, sy, { n: 12, color: '#c9a27e', speed: 150, g: 500, size: 4 }); p.vy = -JUMP * 0.95; }
         else {
           if (pl.type === 'spring') { p.vy = -SPRING; api.sfx.play('spring'); api.fx.ring(sx, sy, { r: 50, color: '#6dff8b' }); api.vibrate(15); }
@@ -99,7 +99,7 @@ function update(dt, api) {
   for (const it of S.items) if (!it.got && Math.hypot(it.x - p.x, it.y - p.y) < 28) {
     it.got = true; api.sfx.play('power'); api.vibrate(20); api.fx.ring(it.x, it.y - S.camY, { r: 60, color: '#fff' });
     if (it.t === 'prop') { p.fly = 2.4; p.flyKind = 'prop'; api.fx.text(it.x, it.y - S.camY - 20, '프로펠러!', { color: '#bde', size: 20 }); }
-    if (it.t === 'rocket') { p.fly = 3.4; p.flyKind = 'rocket'; api.fx.text(it.x, it.y - S.camY - 20, '로켓!', { color: '#ff9f43', size: 22 }); api.fx.shake(6); }
+    if (it.t === 'rocket') { p.fly = 3.4; p.flyKind = 'rocket'; api.fx.banner('🚀 로켓 부스트!', '#ff9f43'); api.fx.flash('#ff9f43', 0.35); api.slowmo(0.5, 0.25); S.storm += 700; api.fx.text(it.x, it.y - S.camY - 20, '로켓!', { color: '#ff9f43', size: 22 }); api.fx.shake(6); }
     if (it.t === 'shield') { p.shield = true; api.fx.text(it.x, it.y - S.camY - 20, '방패!', { color: '#7ad8ff', size: 20 }); }
   }
   // 적
@@ -107,17 +107,28 @@ function update(dt, api) {
     if (e.dead) continue;
     e.ph += dt * 5;
     if (e.kind === 'bird') { e.x += e.dir * e.sp * dt; if (e.x < 20 || e.x > api.w - 20) e.dir *= -1; e.y += Math.sin(e.ph) * 0.6; } else { e.x += Math.sin(e.ph * 0.4) * 50 * dt; }
+    if (!e.near && Math.hypot(e.x - p.x, e.y - p.y) < 46 && Math.hypot(e.x - p.x, e.y - p.y) >= 30) { e.near = true; S.bonus += 10; api.fx.text(p.x, p.y - S.camY - 30, 'NEAR MISS +10', { color: '#ff9fb0', size: 14, life: 0.6 }); api.sfx.play('whoosh'); }
     if (Math.hypot(e.x - p.x, e.y - p.y) < 28) {
       if (p.fly > 0) { e.dead = true; api.fx.burst(e.x, e.y - S.camY, { n: 14, color: ['#fff', '#ffb347'], speed: 200, g: 300 }); api.sfx.play('boom'); S.bonus += 30; }
-      else if (p.vy > 0 && p.y < e.y - 4) { e.dead = true; p.vy = -JUMP * 1.05; S.bonus += 50; p.squash = 1; api.sfx.play('break', 6); api.fx.shake(5); api.fx.text(e.x, e.y - S.camY - 16, '+50', { color: '#ffd84a', size: 22 }); api.fx.burst(e.x, e.y - S.camY, { n: 16, color: ['#fff', e.kind === 'ufo' ? '#9bf' : '#ffb347'], speed: 220, g: 360 }); api.vibrate(20); }
+      else if (p.vy > 0 && p.y < e.y - 4) { e.dead = true; p.vy = -JUMP * 1.05; S.chain++; S.bonus += 50 * S.chain; p.squash = 1; api.sfx.play('break', 6 + S.chain); api.fx.shake(6); api.hitStop(0.07); api.fx.punch(0.03); S.storm += 120; api.fx.text(e.x, e.y - S.camY - 16, S.chain > 1 ? `STOMP x${S.chain}  +${50 * S.chain}` : '+50', { color: '#ffd84a', size: 22 }); if (S.chain >= 2) api.fx.flash('#ffd84a', 0.2); api.fx.burst(e.x, e.y - S.camY, { n: 16, color: ['#fff', e.kind === 'ufo' ? '#9bf' : '#ffb347'], speed: 220, g: 360 }); api.vibrate(20); }
       else hurt(api);
     }
   }
   if (p.y < S.minY) S.minY = p.y;
+  { // 폭풍: 15m 이후 아래에서 차오른다. 닿으면 끝!
+    const hh = climb(api);
+    if (hh > 15) S.storm -= (42 + hh * 0.16) * dt;
+    S.storm = Math.min(S.storm, S.camY + api.h + 520);
+    const gap = S.storm - p.y; // 플레이어 아래 여유 거리
+    api.danger = hh > 15 ? clamp((260 - gap) / 260, 0, 1) : 0;
+    api.rush = p.fly > 0 ? 1 : 0;
+    api.intensity = clamp(hh / 350 + (hh > 15 ? 0.2 : 0) + api.danger * 0.4 + (p.fly > 0 ? 0.3 : 0), 0, 1);
+    if (hh > 15 && p.fly <= 0 && p.y + 14 > S.storm) { api.impact('#a070ff', 1.4); api.fx.burst(p.x, p.y - S.camY, { n: 24, color: ['#a070ff', '#fff'], speed: 220, g: 300 }); api.gameOver('폭풍에 휩쓸렸어요!'); return; }
+  }
   const target = p.y - api.h * 0.42; if (target < S.camY) S.camY += (target - S.camY) * Math.min(1, dt * 9);
   const h = climb(api);
   api.setScore(Math.max(api.score, Math.floor(h) + S.bonus));
-  const m100 = Math.floor(h / 100); if (m100 > (S.lastM || 0)) { S.lastM = m100; S.banner = { t: `${m100 * 100}m 돌파!`, life: 1.8 }; api.sfx.play('fanfare'); api.fx.burst(api.w / 2, api.h * 0.3, { n: 40, color: ['#ffd84a', '#fff', '#ff7ad9'], speed: 280, g: 240, size: 4, life: 1 }); }
+  const m100 = Math.floor(h / 100); if (m100 > (S.lastM || 0)) { S.lastM = m100; api.fx.banner(`${m100 * 100}m 돌파!`, '#fff', '폭풍이 더 빨라져요'); api.fx.flash('#fff', 0.3); api.sfx.play('fanfare'); api.fx.burst(api.w / 2, api.h * 0.3, { n: 40, color: ['#ffd84a', '#fff', '#ff7ad9'], speed: 280, g: 240, size: 4, life: 1 }); }
   if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) S.banner = null; }
   while (S.topY > S.camY - 260) genPlat(api);
   const lim = S.camY + api.h + 90;
@@ -177,6 +188,15 @@ function draw(ctx, api) {
       ctx.fillStyle = '#ffd84a'; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(x + i * 12, y + 2, 2, 0, 7); ctx.fill(); }
     }
   }
+  { // 폭풍 구름
+    const sy = S.storm + cy;
+    if (sy < api.h + 60) {
+      const t2 = performance.now() / 1000, gg = ctx.createLinearGradient(0, sy - 90, 0, sy + 40); gg.addColorStop(0, 'rgba(60,30,110,0)'); gg.addColorStop(0.5, 'rgba(60,30,110,.8)'); gg.addColorStop(1, 'rgba(25,10,60,.97)');
+      ctx.fillStyle = gg; ctx.fillRect(0, sy - 90, api.w, api.h - sy + 130);
+      ctx.fillStyle = 'rgba(40,18,85,.95)'; for (let i = -1; i < api.w / 60 + 1; i++) { ctx.beginPath(); ctx.arc(i * 60 + Math.sin(t2 + i) * 8, sy - 6 + Math.sin(t2 * 1.6 + i * 2) * 6, 40, 0, 7); ctx.fill(); }
+      if (Math.sin(t2 * 7) > 0.93) { ctx.strokeStyle = '#e8d8ff'; ctx.lineWidth = 3; ctx.shadowColor = '#b090ff'; ctx.shadowBlur = 12; const lx = (Math.floor(t2 * 7) * 97) % api.w; ctx.beginPath(); ctx.moveTo(lx, sy - 20); ctx.lineTo(lx + 14, sy + 18); ctx.lineTo(lx - 6, sy + 30); ctx.stroke(); ctx.shadowBlur = 0; }
+    }
+  }
   // 고양이
   const p = S.p, x = p.x, y = p.y + cy;
   ctx.save(); ctx.translate(x, y); ctx.scale(p.face, 1);
@@ -203,11 +223,11 @@ function draw(ctx, api) {
 }
 
 runArcade({
-  slug: 'cloud-hop',
+  slug: 'cloud-hop', musicRoot: 110,
   title: '구름 점프',
   tag: '캐주얼',
   accent: '#ffb347',
-  desc: '구름을 밟고 하늘 끝, 우주까지! 코인을 모으고 새와 UFO를 밟아 쓰러뜨리세요. 프로펠러·로켓·방패 아이템이 도와줘요.',
+  desc: '아래에서 폭풍이 차오른다! 멈추면 끝 — 쉬지 말고 올라가세요. 구름을 밟고 하늘 끝, 우주까지! 코인을 모으고 새와 UFO를 밟아 쓰러뜨리세요. 프로펠러·로켓·방패 아이템이 도와줘요.',
   howKb: '← → / A D: 좌우 이동 · 적은 위에서 밟으면 격파 · P: 일시정지',
   howTouch: '화면의 왼쪽 / 오른쪽을 누르고 있으면 그쪽으로 이동',
   reset, update, draw,

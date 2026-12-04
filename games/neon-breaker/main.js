@@ -71,6 +71,8 @@ function damageBrick(br, power, ball, silent) {
   const x = bx(br) + S.bw / 2, y = by(br) + S.bh / 2, col = br.type === 'x' ? '#ff9f43' : ROW_COL[br.r % ROW_COL.length];
   if (br.hp > 0) { A.sfx.play('hit', S.combo % 12); A.fx.burst(x, y, { n: 4, color: '#fff', speed: 90, size: 2.5, life: 0.3 }); A.addScore(5 * mult); return; }
   A.sfx.play('break', S.combo % 14);
+  for (const bl of S.balls) { const sp = Math.hypot(bl.vx, bl.vy); if (sp > 0 && sp < 700) { bl.vx *= 1.007; bl.vy *= 1.007; } }
+  if ([8, 16, 24, 32, 48].includes(S.combo)) { A.fx.banner(`${S.combo} COMBO`, '#ffd84a', ['좋아!', '굉장해!', '미쳤다!', '신의 손!', '전설!'][[8, 16, 24, 32, 48].indexOf(S.combo)]); A.fx.flash('#ffd84a', 0.22); A.fx.punch(0.03); A.sfx.play('levelup'); A.addScore(S.combo * 10); }
   A.fx.burst(x, y, { n: 12, color: [col, '#fff'], speed: 190, g: 260, size: 4, life: 0.6 });
   A.addScore((br.type === 'x' ? 25 : 10) * mult);
   if (S.combo % 5 === 0) A.fx.text(x, y - 14, `콤보 x${mult}`, { color: '#ffd84a', size: 20 });
@@ -78,7 +80,7 @@ function damageBrick(br, power, ball, silent) {
   if (!silent && Math.random() < 0.15) addItem(x, y, ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)]);
 }
 function explode(br) {
-  A.sfx.play('boom'); A.fx.shake(10);
+  A.sfx.play('boom'); A.impact('#ff9f43', 1.3);
   const x = bx(br) + S.bw / 2, y = by(br) + S.bh / 2;
   A.fx.ring(x, y, { r: S.bw * 2.2, color: '#ff9f43', width: 6 }); A.fx.burst(x, y, { n: 26, color: ['#ff9f43', '#ffd84a', '#fff'], speed: 260, g: 200, size: 5 });
   for (const o of S.bricks) {
@@ -97,6 +99,16 @@ function update(dt, api) {
   S.wide = Math.max(0, S.wide - dt); S.slow = Math.max(0, S.slow - dt); S.laser = Math.max(0, S.laser - dt); S.fire = Math.max(0, S.fire - dt);
   S.squash = Math.max(0, S.squash - dt * 5); S.bgT += dt;
   S.comboT -= dt; if (S.comboT <= 0) S.combo = 0;
+  { // 긴장감: 공이 패들 옆으로 빠지려 할 때 + 마지막 생명
+    let near = 0, maxSp = 0;
+    for (const b of S.balls) {
+      maxSp = Math.max(maxSp, Math.hypot(b.vx, b.vy));
+      if (!b.stuck && b.vy > 0 && b.y > S.py - 150 && b.y < S.py + 14 && Math.abs(b.x - S.px) > padW() / 2 + 4) near = Math.max(near, 0.35 + (b.y - (S.py - 150)) / 150 * 0.6);
+    }
+    api.danger = Math.max(near, S.lives <= 1 ? 0.28 : 0);
+    api.rush = clamp((maxSp - 520) / 160, 0, 1);
+    api.intensity = clamp(S.level / 9 + S.combo / 40 + (maxSp - 340) / 500 + (S.lives <= 1 ? 0.2 : 0), 0, 1);
+  }
   if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) S.banner = null; }
   const spd = S.slow > 0 ? 0.62 : 1;
 
@@ -125,7 +137,11 @@ function update(dt, api) {
       if (b.y < b.r + 56) { b.y = b.r + 56; b.vy = Math.abs(b.vy); api.sfx.play('hit', 3); }
       if (b.vy > 0 && b.y + b.r >= S.py && b.y + b.r <= S.py + 18 && Math.abs(b.x - S.px) <= padW() / 2 + b.r) {
         const rel = clamp((b.x - S.px) / (padW() / 2), -1, 1), sp = Math.min(640, Math.hypot(b.vx, b.vy) * 1.01), a = -Math.PI / 2 + rel * 1.08;
+        const edge = Math.abs(rel) > 0.88, hot = sp > 540;
         b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.y = S.py - b.r; S.squash = 1; S.combo = 0;
+        if (edge) { api.fx.banner('CLUTCH!', '#ff6b81', '아슬아슬 세이브 +50'); api.addScore(50); api.hitStop(0.09); api.fx.flash('#ff6b81', 0.25); api.sfx.play('perfect', 6); api.fx.punch(0.04); }
+        else if (Math.abs(rel) < 0.12) { api.fx.text(b.x, S.py - 26, 'PERFECT', { color: '#6dff8b', size: 16 }); api.addScore(10); api.sfx.play('perfect', 2); }
+        if (hot) api.fx.shake(4);
         api.sfx.play('step', 4); api.fx.burst(b.x, S.py, { n: 6, color: '#4dd6ff', speed: 110, angle: -Math.PI / 2, spread: 2, g: 200, size: 3 }); api.vibrate(8);
       }
       for (const br of S.bricks) {
@@ -144,7 +160,7 @@ function update(dt, api) {
   S.balls = S.balls.filter((b) => b.y < api.h + 24);
   if (S.balls.length === 0) {
     S.lives--; S.wide = 0; S.laser = 0; S.fire = 0; S.combo = 0;
-    api.fx.shake(14); api.sfx.play('hurt'); api.vibrate(80); api.fx.burst(S.px, S.py, { n: 24, color: '#4dd6ff', speed: 220, g: 300 });
+    api.impact('#ff2d55', 1.4); api.slowmo(0.3, 0.5); api.sfx.play('hurt'); api.vibrate(80); api.fx.burst(S.px, S.py, { n: 24, color: '#4dd6ff', speed: 220, g: 300 });
     if (S.lives <= 0) { api.gameOver('공을 모두 놓쳤어요'); return; }
     stick();
   }
@@ -174,7 +190,7 @@ function update(dt, api) {
 
   if (breakable().length === 0) {
     S.level++; S.speed = Math.min(580, S.speed + 26); api.addScore(150 + S.lives * 30);
-    api.sfx.play('fanfare'); api.fx.shake(6); S.banner = { t: `레벨 ${S.level}`, life: 1.8 };
+    api.sfx.play('fanfare'); api.fx.banner(`레벨 ${S.level}`, '#6dff8b', '공이 더 빨라집니다!'); api.impact('#6dff8b', 1.6); api.slowmo(0.35, 0.45);
     api.fx.burst(api.w / 2, api.h / 2, { n: 60, color: ROW_COL, speed: 320, g: 200, size: 5, life: 1 });
     buildLevel(); stick(); S.items = []; S.lasers = []; S.lives = Math.min(5, S.lives + 1);
   }
@@ -236,11 +252,11 @@ function draw(ctx, api) {
 }
 
 runArcade({
-  slug: 'neon-breaker',
+  slug: 'neon-breaker', musicRoot: 130.8,
   title: '네온 브레이커',
   tag: '아케이드',
   accent: '#4dd6ff',
-  desc: '콤보를 이어 네온 벽돌을 부수세요! 폭탄 벽돌 연쇄, 레이저·파이어볼·멀티볼 아이템과 끝없는 레벨.',
+  desc: '벽돌을 부술수록 공이 빨라진다! 패들 끝으로 아슬아슬하게 살리면 CLUTCH 보너스. 콤보를 이어 네온 벽돌을 부수세요! 폭탄 벽돌 연쇄, 레이저·파이어볼·멀티볼 아이템과 끝없는 레벨.',
   howKb: '←→ / AD / 마우스: 패들 이동 · 스페이스 / 클릭: 발사 · P: 일시정지',
   howTouch: '화면을 누른 채 좌우로 드래그해서 패들 이동 · 탭해서 발사',
   reset, update, draw, resize: (api) => { if (S) { dims(api); S.py = api.h - 76; } },

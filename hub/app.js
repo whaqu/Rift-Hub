@@ -97,19 +97,32 @@ function visibleGames() {
 }
 
 function renderTags() {
-  const all = new Set();
-  state.games.forEach((g) => (g.tags || []).forEach((t) => all.add(t)));
-  const names = ['전체', ...all];
+  const counts = new Map();
+  state.games.forEach((g) => (g.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+  const names = ['전체', ...[...counts.keys()].sort((x, y) => (x === '심플' ? -1 : y === '심플' ? 1 : counts.get(y) - counts.get(x) || x.localeCompare(y, 'ko')))];
   if (!names.includes(state.tag)) state.tag = '전체';
-  const box = $('#tags');
+  const box = $('#tags'), btn = $('#cat-btn');
+  $('#cat-label').textContent = `카테고리: ${state.tag}`;
+  btn.classList.toggle('on', state.tag !== '전체');
+  const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  if (!btn.dataset.bound) {
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', (e) => { e.stopPropagation(); const open = box.hidden; box.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
+    document.addEventListener('click', (e) => { if (!box.hidden && !e.target.closest('.cat')) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  }
   box.replaceChildren(
     ...names.map((name) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tag' + (name === state.tag ? ' active' : '');
-      b.textContent = name;
+      b.setAttribute('role', 'menuitemradio');
+      b.className = 'cat-item' + (name === state.tag ? ' active' : '');
+      const n = name === '전체' ? state.games.length : counts.get(name);
+      b.innerHTML = '<span></span><em></em>';
+      b.firstChild.textContent = name; b.lastChild.textContent = n;
       b.addEventListener('click', () => {
         state.tag = name;
+        close();
         renderTags();
         render();
       });

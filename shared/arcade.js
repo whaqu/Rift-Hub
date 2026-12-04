@@ -19,7 +19,7 @@
 import { requireHubLaunch } from './gate.js';
 import { initInputMode } from './input.js';
 import { getNickname } from './auth.js';
-import { createFx, sfx, isMuted, setMuted, unlockAudio } from './fx.js';
+import { createFx, sfx, music, isMuted, setMuted, unlockAudio } from './fx.js';
 
 const SWIPE_MIN = 28;
 
@@ -74,6 +74,13 @@ export function runArcade(def) {
   const api = {
     w: 0, h: 0, ctx, score: 0, best: saved.best, state: 'title', time: 0,
     keys: new Set(), pointer: { x: 0, y: 0, down: false }, fx: createFx(), sfx,
+    intensity: 0, danger: 0, rush: 0, holdT: 0, slow: 1, slowT: 0, dying: 0,
+    /** 타격감: 아주 짧게 화면을 멈춘다(초) */
+    hitStop(sec = 0.05) { this.holdT = Math.max(this.holdT, sec); },
+    /** 슬로모션: scale 배속으로 sec초 */
+    slowmo(scale = 0.3, sec = 0.5) { this.slow = scale; this.slowT = sec; },
+    /** 큰 한 방: 흔들림+플래시+줌 */
+    impact(col = '#fff', n = 1) { this.fx.shake(10 * n); this.fx.flash(col, 0.25 * n); this.fx.punch(0.035 * n); this.hitStop(0.045 * n); },
     vibrate(ms) { try { navigator.vibrate?.(ms); } catch { /* 무시 */ } },
     setScore(n) { this.score = Math.max(0, Math.floor(n)); },
     addScore(n) { this.setScore(this.score + n); },
@@ -113,12 +120,20 @@ export function runArcade(def) {
 
   function start() {
     api.fx.clear(); sfx.play('click');
+    api.dying = 0; api.danger = 0; api.rush = 0; api.intensity = 0; api.holdT = 0; api.slow = 1; api.slowT = 0;
+    music.start(def.musicRoot || 110);
     api.score = 0; api.time = 0; api.keys.clear(); api.pointer.down = false;
     def.reset(api);
     setState('play');
   }
   let overAt = 0;
   function finish(msg) {
+    if (api.state !== 'play' || api.dying > 0) return;
+    // 죽는 순간 슬로모션 + 플래시 후 결과 화면
+    api.dying = 0.75; api.dyingMsg = msg; api.slowmo(0.22, 0.75);
+    api.fx.flash('#ff2d55', 0.5); api.fx.shake(18); api.fx.punch(0.06); sfx.play('hurt'); api.vibrate(160); music.stop();
+  }
+  function finishNow(msg) {
     if (api.state !== 'play') return;
     const isBest = api.score > api.best;
     if (isBest) { api.best = api.score; saved.best = api.best; save(saved); }
@@ -127,10 +142,10 @@ export function runArcade(def) {
     $('ar-oscore').textContent = api.score; $('ar-obest').textContent = api.best;
     overAt = performance.now();
     sfx.play(isBest && api.score > 0 ? 'fanfare' : 'over'); api.vibrate(120);
-    setState('over');
+    api.dying = 0; api.danger = 0; setState('over');
   }
-  function pause() { if (api.state === 'play') setState('pause'); }
-  function resume() { if (api.state === 'pause') { setState('play'); last = performance.now(); } }
+  function pause() { if (api.state === 'play' && !api.dying) { setState('pause'); music.stop(); } }
+  function resume() { if (api.state === 'pause') { setState('play'); last = performance.now(); music.start(def.musicRoot || 110); } }
 
   $('ar-start').addEventListener('click', start);
   $('ar-retry').addEventListener('click', () => { if (performance.now() - overAt > 400) start(); });
@@ -148,7 +163,7 @@ export function runArcade(def) {
     if (api.state === 'over') { if ((k === ' ' || k === 'enter') && performance.now() - overAt > 400) { e.preventDefault(); start(); } return; }
     if (api.state === 'pause') { if (k === 'p' || k === 'escape' || k === 'enter') resume(); return; }
     if (k === 'p' || k === 'escape') { pause(); return; }
-    if (!e.repeat) { api.keys.add(k); def.onKey?.(k, api); }
+    if (!e.repeat && !api.dying) { api.keys.add(k); def.onKey?.(k, api); }
   });
   window.addEventListener('keyup', (e) => api.keys.delete((e.key || '').toLowerCase()));
 
@@ -158,7 +173,7 @@ export function runArcade(def) {
     api.pointer.x = e.clientX; api.pointer.y = e.clientY; api.pointer.down = true;
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
-    if (api.state === 'play') def.onPointer?.('down', e.clientX, e.clientY, api);
+    if (api.state === 'play' && !api.dying) def.onPointer?.('down', e.clientX, e.clientY, api);
   });
   canvas.addEventListener('pointermove', (e) => {
     api.pointer.x = e.clientX; api.pointer.y = e.clientY;
@@ -167,7 +182,7 @@ export function runArcade(def) {
   const up = (e) => {
     api.pointer.down = false;
     if (api.state === 'play') def.onPointer?.('up', e.clientX, e.clientY, api);
-    if (!down || api.state !== 'play') { down = null; return; }
+    if (!down || api.state !== 'play' || api.dying) { down = null; return; }
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     const dist = Math.hypot(dx, dy);
     if (dist >= SWIPE_MIN && performance.now() - down.t < 700) {
@@ -186,22 +201,60 @@ export function runArcade(def) {
   let last = performance.now();
   let lastScore = -1;
   function frame(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const rdt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
-    if (api.state === 'play') { api.time += dt; def.update(dt, api); }
-    if (api.state !== 'pause') api.fx.update(dt);
+    // 슬로모션 / 히트스톱
+    if (api.slowT > 0) { api.slowT -= rdt; if (api.slowT <= 0) api.slow = 1; }
+    let dt = rdt * api.slow;
+    if (api.holdT > 0) { api.holdT -= rdt; dt = 0; }
+    if (api.state === 'play') {
+      api.time += dt; def.update(dt, api);
+      if (api.dying > 0) { api.dying -= rdt; if (api.dying <= 0) finishNow(api.dyingMsg); }
+      else {
+        const tgt = def.intensity ? def.intensity(api) : api.intensity;
+        music.setIntensity(tgt);
+        if (api.danger > 0.35) { dangerBeat -= rdt; if (dangerBeat <= 0) { dangerBeat = 0.9 - api.danger * 0.4; sfx.play('beat'); } }
+      }
+    }
+    if (api.state !== 'pause') api.fx.update(api.state === 'play' ? dt : rdt);
     ctx.clearRect(0, 0, api.w, api.h);
     ctx.save();
+    const pz = api.fx.punchAmt;
+    if (pz > 0) { ctx.translate(api.w / 2, api.h / 2); ctx.scale(1 + pz, 1 + pz); ctx.translate(-api.w / 2, -api.h / 2); }
     if (api.fx.shakeAmt > 0) ctx.translate((Math.random() - 0.5) * api.fx.shakeAmt, (Math.random() - 0.5) * api.fx.shakeAmt);
     def.draw(ctx, api);
     api.fx.draw(ctx);
     ctx.restore();
+    if (api.state === 'play') drawJuice(ctx, rdt);
+    api.fx.drawOverlay(ctx, api.w, api.h);
     if (api.state === 'play' && api.score !== lastScore) { lastScore = api.score; $('ar-score').textContent = api.score; }
     if (api.state !== 'title') {
       $('ar-best').textContent = `최고 ${api.best}`;
       $('ar-extra').textContent = def.hud ? def.hud(api) : '';
     }
     requestAnimationFrame(frame);
+  }
+  let dangerBeat = 0, juiceT = 0;
+  // 위기 비네팅(빨간 테두리 맥박) + 가속 스피드 라인
+  function drawJuice(c, rdt) {
+    juiceT += rdt;
+    const w = api.w, h = api.h;
+    if (api.danger > 0.05) {
+      const pulse = 0.6 + 0.4 * Math.sin(juiceT * (5 + api.danger * 6));
+      const a = Math.min(0.75, api.danger * 0.7) * pulse;
+      const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+      g.addColorStop(0, 'rgba(255,30,60,0)'); g.addColorStop(1, `rgba(255,30,60,${a})`);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }
+    if (api.rush > 0.05) {
+      c.save(); c.strokeStyle = `rgba(255,255,255,${0.1 + api.rush * 0.22})`; c.lineWidth = 2; c.beginPath();
+      const n = 16 + Math.round(api.rush * 14);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.floor(juiceT * 18) * 0.37, r0 = Math.max(w, h) * (0.32 + ((i * 53 + juiceT * 900) % 100) / 400), r1 = r0 + 40 + api.rush * 90;
+        c.moveTo(w / 2 + Math.cos(a) * r0, h / 2 + Math.sin(a) * r0); c.lineTo(w / 2 + Math.cos(a) * r1, h / 2 + Math.sin(a) * r1);
+      }
+      c.stroke(); c.restore();
+    }
   }
   $('ar-tbest').textContent = api.best;
   def.reset(api); // 타이틀 배경용
