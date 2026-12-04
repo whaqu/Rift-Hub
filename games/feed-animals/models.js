@@ -141,6 +141,28 @@ export function createFood(id) {
       box(g, 0.9, 0.25, 0.65, M(0x8a3b2a), 0, 0, 0);
       box(g, 0.15, 0.6, 0.15, M(0xf5f0e6), 0.5, 0.1, 0);
       break;
+    case 'pizza':
+      box(g, 0.9, 0.15, 0.9, M(0xf2c26b), 0, 0, 0);
+      box(g, 0.78, 0.08, 0.78, M(0xe84a3a), 0, 0.1, 0);
+      box(g, 0.2, 0.1, 0.2, M(0xffe9a8), 0.15, 0.17, 0.1);
+      box(g, 0.16, 0.1, 0.16, M(0x7a1f1f), -0.2, 0.17, -0.15);
+      break;
+    case 'icecream':
+      box(g, 0.4, 0.5, 0.4, M(0xe0b070), 0, -0.3, 0);
+      box(g, 0.6, 0.4, 0.6, M(0xffb3d9), 0, 0.1, 0);
+      box(g, 0.45, 0.3, 0.45, M(0xfff3b0), 0, 0.45, 0);
+      break;
+    case 'lobster':
+      box(g, 0.9, 0.35, 0.5, M(0xe53935), 0, 0, 0);
+      box(g, 0.35, 0.3, 0.3, M(0xff6a4a), 0.55, 0.05, 0.3);
+      box(g, 0.35, 0.3, 0.3, M(0xff6a4a), 0.55, 0.05, -0.3);
+      box(g, 0.4, 0.2, 0.4, M(0xc62828), -0.6, 0, 0);
+      break;
+    case 'goldapple':
+      box(g, 0.7, 0.65, 0.7, M(0xffd23f, 0x6a4a00), 0, 0, 0);
+      box(g, 0.1, 0.3, 0.1, M(0x8a5a1f), 0, 0.45, 0);
+      box(g, 0.3, 0.12, 0.18, M(0xfff0a0, 0x4a4a00), 0.15, 0.5, 0);
+      break;
     default: {
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), M(0xb388ff, 0x4a2a8a));
       g.add(m);

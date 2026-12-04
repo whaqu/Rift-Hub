@@ -28,7 +28,7 @@ import { loadRanking, submitRanking, removeRanking, hasRankingName, topBy } from
 
 const SLUG = 'feed-animals';
 const FOOD_EMOJI = {
-  carrot: '🥕', apple: '🍎', banana: '🍌', cheese: '🧀', melon: '🍉', bread: '🍞', cake: '🍰', sushi: '🍣', steak: '🥩', starcandy: '⭐',
+  carrot: '🥕', apple: '🍎', banana: '🍌', cheese: '🧀', melon: '🍉', bread: '🍞', cake: '🍰', sushi: '🍣', steak: '🥩', starcandy: '⭐', pizza: '🍕', icecream: '🍦', lobster: '🦞', goldapple: '🍏',
 };
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

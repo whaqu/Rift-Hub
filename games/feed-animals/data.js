@@ -4,7 +4,7 @@
  */
 
 /* ───────── 구역 (거리 m 기준) ───────── */
-export const LANE_END = 1500;
+export const LANE_END = 3600;
 
 export const ZONES = [
   { name: '숲',       icon: '🌲', from: 0,    floor: [0x7fdc4f, 0x6cc93f], top: 0x86e24c, dirt: 0x8a5a33, sky: 0x8fd6ff, prop: 'oak' },
@@ -15,6 +15,11 @@ export const ZONES = [
   { name: '화산',     icon: '🌋', from: 600,  floor: [0x5e3c34, 0x4b2f2a], top: 0x3d2b2a, dirt: 0x2f2222, sky: 0xff9a6b, prop: 'rock' },
   { name: '수정 동굴', icon: '💎', from: 850,  floor: [0x7356c4, 0x6045ad], top: 0xa688ff, dirt: 0x3b2c66, sky: 0x6a5acd, prop: 'crystal' },
   { name: '별빛 하늘', icon: '✨', from: 1150, floor: [0x24306a, 0x2f3f86], top: 0xbdc8ff, dirt: 0x1b2042, sky: 0x1a1f4a, prop: 'star' },
+  // ↓ 추가 구역: 순서를 바꾸면 동물 수익(구역 번호 기준)이 바뀌므로 항상 뒤에 추가할 것
+  { name: '늪지',     icon: '🐊', from: 1500, floor: [0x5a8f4a, 0x4c7d3f], top: 0x6aa84f, dirt: 0x3a2c1f, sky: 0x9fc6a0, prop: 'mushroom' },
+  { name: '구름 산맥', icon: '⛰️', from: 1950, floor: [0xb9c6d6, 0xa5b4c7], top: 0xf2f7ff, dirt: 0x5f6b7d, sky: 0xa9d4ff, prop: 'peak' },
+  { name: '고대 유적', icon: '🗿', from: 2450, floor: [0xd8b878, 0xc8a763], top: 0xe9d29a, dirt: 0x7a5a32, sky: 0xf2c88a, prop: 'pillar' },
+  { name: '사탕 왕국', icon: '🍭', from: 3000, floor: [0xffb3d9, 0xff9ac9], top: 0xfff0f8, dirt: 0xc75a95, sky: 0xffcdea, prop: 'lollipop' },
 ];
 
 export function zoneIndexAt(dist) {
@@ -88,6 +93,26 @@ export const ANIMALS = [
   A(7, 1, 'moonowl', '달 부엉이', { kind: 'bird', color: 0x9aa6d6, color2: 0xfff6c8, body: [1.0, 1.1, 0.9], leg: 0.3, head: 0.75, extras: ['owlears', 'glow'] }),
   A(7, 2, 'galaxylion', '은하 사자', { kind: 'quad', color: 0x3a2f8a, color2: 0xff7af0, body: [1.8, 1.0, 0.9], leg: 0.9, head: 0.85, ears: 'round', tail: 'long', extras: ['bigmane', 'glow'] }),
   A(7, 3, 'cosmicdragon', '우주 용', { kind: 'quad', color: 0x1b1f5a, color2: 0x7af0ff, body: [2.0, 1.1, 1.0], leg: 0.8, neck: 0.7, head: 0.85, ears: 'none', tail: 'long', extras: ['wings', 'horns', 'glow', 'halo'] }),
+  // 늪지
+  A(8, 0, 'otter', '수달', { kind: 'quad', color: 0x8a6a4a, color2: 0xd9c3a0, body: [1.5, 0.6, 0.6], leg: 0.3, head: 0.6, ears: 'round', tail: 'long' }),
+  A(8, 1, 'heron', '왜가리', { kind: 'bird', color: 0x9fb3c8, color2: 0xffffff, body: [0.9, 1.2, 0.7], leg: 0.9, head: 0.5, extras: ['crest'] }),
+  A(8, 2, 'crocodile', '악어', { kind: 'quad', color: 0x4f8a3a, color2: 0xe8e2a0, body: [2.4, 0.5, 0.8], leg: 0.2, head: 0.8, ears: 'none', tail: 'long' }),
+  A(8, 3, 'hippo', '하마', { kind: 'quad', color: 0x8a7fa0, color2: 0xffb5c5, body: [2.1, 1.3, 1.3], leg: 0.5, head: 1.0, ears: 'round', tail: 'short', extras: ['tusks'] }),
+  // 구름 산맥
+  A(9, 0, 'marmot', '마멋', { kind: 'quad', color: 0xb08a5a, color2: 0xf0dcb8, body: [1.2, 0.7, 0.7], leg: 0.25, head: 0.6, ears: 'round', tail: 'short' }),
+  A(9, 1, 'goat', '산양', { kind: 'quad', color: 0xf0ede4, color2: 0x9a8a70, body: [1.4, 0.9, 0.7], leg: 0.9, head: 0.6, ears: 'up', tail: 'short', extras: ['horns'] }),
+  A(9, 2, 'snowleopard', '눈표범', { kind: 'quad', color: 0xdfe3e8, color2: 0x4a4f58, body: [1.9, 0.8, 0.7], leg: 0.8, head: 0.7, ears: 'round', tail: 'long', extras: ['spots'] }),
+  A(9, 3, 'yak', '야크', { kind: 'quad', color: 0x3b2f2a, color2: 0xf0e6d0, body: [2.0, 1.3, 1.1], leg: 0.7, head: 0.8, ears: 'round', tail: 'short', extras: ['horns', 'mane'] }),
+  // 고대 유적
+  A(10, 0, 'ruincat', '유적 고양이', { kind: 'quad', color: 0x2a2a35, color2: 0xffd23f, body: [1.1, 0.8, 0.7], leg: 0.5, head: 0.7, ears: 'up', tail: 'long' }),
+  A(10, 1, 'cobra', '코브라', { kind: 'quad', color: 0x3f8a5a, color2: 0xffd23f, body: [2.2, 0.35, 0.4], leg: 0.05, head: 0.55, ears: 'none', tail: 'long' }),
+  A(10, 2, 'mummy', '미라', { kind: 'biped', color: 0xe8dcc0, color2: 0xc9b88a, body: [0.9, 1.4, 0.7], leg: 0.8, head: 0.7, ears: 'none', tail: 'none', extras: ['stripes'] }),
+  A(10, 3, 'sphinx', '스핑크스', { kind: 'quad', color: 0xe0c080, color2: 0x3a6fd8, body: [2.0, 1.0, 1.0], leg: 0.6, head: 1.0, ears: 'round', tail: 'long', extras: ['bigmane', 'wings'] }),
+  // 사탕 왕국
+  A(11, 0, 'gummybear', '젤리 곰', { kind: 'biped', color: 0xff5a8a, color2: 0xff9ab8, body: [0.9, 1.1, 0.8], leg: 0.3, head: 0.8, ears: 'round', tail: 'none', extras: ['glow'] }),
+  A(11, 1, 'unicorn', '유니콘', { kind: 'quad', color: 0xffffff, color2: 0xff7af0, body: [1.6, 0.9, 0.7], leg: 1.1, neck: 0.5, head: 0.65, ears: 'up', tail: 'fluffy', extras: ['horns', 'mane'] }),
+  A(11, 2, 'marshsheep', '마시멜로 양', { kind: 'quad', color: 0xfff0f5, color2: 0xffb3d1, body: [1.7, 1.2, 1.2], leg: 0.5, head: 0.7, ears: 'round', tail: 'puff', extras: ['spots'] }),
+  A(11, 3, 'rainbowdragon', '무지개 용', { kind: 'quad', color: 0xff5af0, color2: 0x5affd8, body: [2.2, 1.2, 1.0], leg: 0.8, neck: 0.7, head: 0.9, ears: 'none', tail: 'long', extras: ['wings', 'horns', 'glow', 'halo'] }),
 ];
 
 export const animalById = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
@@ -110,6 +135,10 @@ export const FOODS = [
   { id: 'sushi', name: '초밥', price: 1.3e7, tier: 7 },
   { id: 'steak', name: '스테이크', price: 1.1e8, tier: 8 },
   { id: 'starcandy', name: '별사탕', price: 1e9, tier: 9 },
+  { id: 'pizza', name: '피자', price: 8e9, tier: 10 },
+  { id: 'icecream', name: '아이스크림', price: 6.4e10, tier: 11 },
+  { id: 'lobster', name: '랍스터', price: 5e11, tier: 12 },
+  { id: 'goldapple', name: '황금 사과', price: 4e12, tier: 13 },
 ];
 
 /* ───────── 철봉 (훈련 장비, 단계마다 반복당 경험치 2배) ───────── */
@@ -124,6 +153,10 @@ export const BARS = [
   { name: '용암 철봉', price: 4e7, xp: 128, color: 0xff5a1f },
   { name: '은하 철봉', price: 3e8, xp: 256, color: 0x5b6bff },
   { name: '무한 철봉', price: 2.5e9, xp: 512, color: 0xff7af0 },
+  { name: '오로라 철봉', price: 2e10, xp: 1024, color: 0x5affb0 },
+  { name: '번개 철봉', price: 1.6e11, xp: 2048, color: 0xfff04a },
+  { name: '무지개 철봉', price: 1.3e12, xp: 4096, color: 0xff6ad5 },
+  { name: '신의 철봉', price: 1e13, xp: 8192, color: 0xfffdf0 },
 ];
 
 export const TRAIN = {

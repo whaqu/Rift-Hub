@@ -156,6 +156,31 @@ const PROP_BUILDERS = {
     cbox(0.4, 0.4, 2.2, 0xfff3a0, 0, 4, 0),
     cbox(2.2, 0.4, 0.4, 0xfff3a0, 0, 4, 0),
   ],
+  mushroom: () => [
+    cbox(0.8, 2.2, 0.8, 0xf1e6cf, 0, 1.1, 0),
+    cbox(3.4, 0.9, 3.4, 0xd8453a, 0, 2.5, 0),
+    cbox(2.2, 0.6, 2.2, 0xe86a5a, 0, 3.2, 0),
+    cbox(0.5, 0.2, 0.5, 0xffffff, 0.9, 2.98, 0.6),
+    cbox(0.5, 0.2, 0.5, 0xffffff, -0.8, 2.98, -0.5),
+  ],
+  peak: () => [
+    cbox(3.6, 2.4, 3.6, 0x7a8699, 0, 1.2, 0),
+    cbox(2.6, 2.4, 2.6, 0x8d99ad, 0, 3.6, 0),
+    cbox(1.6, 2.0, 1.6, 0xf4f8ff, 0, 5.8, 0),
+    cbox(0.8, 1.2, 0.8, 0xffffff, 0, 7.4, 0),
+  ],
+  pillar: () => [
+    cbox(1.8, 0.6, 1.8, 0xc9a96a, 0, 0.3, 0),
+    cbox(1.1, 3.4, 1.1, 0xe6cf9a, 0, 2.3, 0),
+    cbox(1.8, 0.6, 1.8, 0xc9a96a, 0, 4.3, 0),
+    cbox(0.5, 0.5, 0.5, 0x3fb7a8, 0, 4.85, 0, 0.6),
+  ],
+  lollipop: () => [
+    cbox(0.35, 3.4, 0.35, 0xffffff, 0, 1.7, 0),
+    cbox(2.6, 2.6, 0.5, 0xff5a9a, 0, 4.2, 0),
+    cbox(1.8, 1.8, 0.56, 0xffffff, 0, 4.2, 0),
+    cbox(1.0, 1.0, 0.6, 0x5ad2ff, 0, 4.2, 0),
+  ],
   cloud: () => [
     cbox(8, 2.4, 4.4, 0xffffff, 0, 0, 0),
     cbox(4.6, 1.8, 3.2, 0xffffff, 1.6, 1.6, 0),
@@ -255,7 +280,7 @@ export function buildWorld(scene, rng = Math.random) {
   });
 
   /* 레인 끝 벽 */
-  addBox(lane, 4, 30, 80, texMat(0x1b2042, 0x232a55), LANE_END + 2, 15, 0);
+  addBox(lane, 4, 30, 80, texMat(0x7a2a66, 0x8a3475), LANE_END + 2, 15, 0);
 
   /* 기지 */
   buildBase(world, addProp, rng);
