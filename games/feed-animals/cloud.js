@@ -28,11 +28,11 @@ export const cloud = {
     return r && r.save ? r : null;
   },
 
-  /** 저장 + 랭킹 갱신. 최소 8초 간격(마지막 호출은 보장). force면 즉시. 결과: { ok, error? } | null */
+  /** 저장 + 랭킹 갱신. 최소 5초 간격(마지막 호출은 보장). force면 즉시. 결과: { ok, error? } | null */
   sync(name, save, force = false) {
     if (!token) return Promise.resolve(null);
     pending = { name, save: JSON.parse(JSON.stringify(save)) };
-    const wait = force ? 0 : Math.max(0, 8000 - (Date.now() - lastSyncAt));
+    const wait = force ? 0 : Math.max(0, 5000 - (Date.now() - lastSyncAt));
     if (!force && syncTimer) return Promise.resolve(null);
     return new Promise((resolve) => {
       clearTimeout(syncTimer);

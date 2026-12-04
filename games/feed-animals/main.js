@@ -189,8 +189,10 @@ function init() {
     }
   }
   const pullBoard = () => cloud.fetchBoard(true).then((b) => { if (b) refreshBoards(); });
-  setInterval(pullBoard, 30000);
-  setInterval(persist, 10000);
+  // 랭킹판 반영 주기: 5초 (내 기록 올리기 + 전체 랭킹 받기). 탭이 숨겨져 있으면 받기는 건너뜀.
+  const BOARD_REFRESH_MS = 5000;
+  setInterval(() => { if (!document.hidden) pullBoard(); }, BOARD_REFRESH_MS);
+  setInterval(persist, BOARD_REFRESH_MS);
   addEventListener('beforeunload', () => writeSave(save));
   pullBoard();
 
