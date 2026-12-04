@@ -1,4 +1,4 @@
-// hub-admin: Rift Hub 링크 추가/삭제 (비밀번호는 서버에서 검증)
+// hub-admin: Rift Hub 링크 추가/삭제 + 추천 게임 지정(feature) (비밀번호는 서버에서 검증)
 // 배포: verify_jwt = false (이 함수가 ADMIN_PASSWORD로 직접 인증)
 // 필요한 secret: ADMIN_PASSWORD (Supabase 대시보드 → Edge Functions → Secrets)
 // SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 는 Supabase가 자동으로 주입합니다.
@@ -38,6 +38,7 @@ function sb(path: string, init: RequestInit = {}) {
       Authorization: `Bearer ${SB_KEY}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
+      ...((init.headers as Record<string, string>) ?? {}),
     },
   });
 }
@@ -102,6 +103,24 @@ Deno.serve(async (req: Request) => {
     const res = await sb(`hub_games?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) return json({ error: await res.text() }, 500);
     return json({ ok: true });
+  }
+
+  // 추천 게임 1개 지정/해제. id가 null이면 해제.
+  if (body.action === "feature") {
+    if (body.id === null) {
+      const res = await sb("hub_featured?id=eq.1", { method: "DELETE" });
+      if (!res.ok) return json({ error: await res.text() }, 500);
+      return json({ ok: true, id: null });
+    }
+    const id = String(body.id ?? "");
+    if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "bad id" }, 400);
+    const res = await sb("hub_featured", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ id: 1, game_id: id, updated_at: new Date().toISOString() }),
+    });
+    if (!res.ok) return json({ error: await res.text() }, 500);
+    return json({ ok: true, id });
   }
 
   return json({ error: "unknown action" }, 400);

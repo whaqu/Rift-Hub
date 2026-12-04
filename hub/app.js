@@ -5,7 +5,7 @@
  *  - 외부 게임(external)은 새 탭에서 엽니다.
  */
 import { launchGame } from '../shared/gate.js';
-import { fetchHubGames, HUB_ADMIN_URL } from '../shared/supabase.js';
+import { fetchHubGames, HUB_ADMIN_URL, rpc } from '../shared/supabase.js';
 import { initInputMode } from '../shared/input.js';
 
 initInputMode();
@@ -13,7 +13,7 @@ initInputMode();
 const USER_KEY = 'rift:user-games';
 const $ = (sel) => document.querySelector(sel);
 
-const state = { games: [], query: '', tag: '전체' };
+const state = { games: [], query: '', tag: '전체', featured: null };
 
 /* ───────── 저사양 감지 ───────── */
 if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) {
@@ -65,7 +65,8 @@ async function loadHubGames() {
 
 async function init() {
   // 목록을 다 불러올 때까지 로딩 표시. 0개로 먼저 보이지 않게 합니다.
-  const [hub, shared] = await Promise.all([loadHubGames(), fetchHubGames()]);
+  const [hub, shared, featured] = await Promise.all([loadHubGames(), fetchHubGames(), rpc('hub_get_featured')]);
+  state.featured = typeof featured === 'string' ? featured : null;
   // 공유 목록(Supabase)을 우선 사용하고, 불러오지 못하면 이 브라우저의 임시 목록을 씁니다.
   const external = shared
     ? shared.map((g) => ({ ...g, type: 'external', tags: g.tags || [] }))
@@ -86,11 +87,13 @@ function hueFrom(text) {
 
 function visibleGames() {
   const q = state.query.trim().toLowerCase();
-  return state.games.filter((g) => {
+  const list = state.games.filter((g) => {
     const tagOk = state.tag === '전체' || (g.tags || []).includes(state.tag);
     const text = `${g.title} ${g.description || ''} ${(g.tags || []).join(' ')}`.toLowerCase();
     return tagOk && (!q || text.includes(q));
   });
+  // 추천 게임은 맨 앞에 (나머지 순서는 그대로)
+  return [...list.filter((g) => g.id === state.featured), ...list.filter((g) => g.id !== state.featured)];
 }
 
 function renderTags() {
@@ -117,7 +120,8 @@ function renderTags() {
 
 function createCard(game, index) {
   const card = document.createElement('div');
-  card.className = 'card';
+  const isFeatured = game.id === state.featured;
+  card.className = isFeatured ? 'card featured' : 'card';
   card.tabIndex = 0;
   card.setAttribute('role', 'link');
   card.style.setProperty('--i', Math.min(index, 12));
@@ -149,6 +153,12 @@ function createCard(game, index) {
   badge.className = 'badge';
   badge.textContent = game.type === 'local' ? 'RIFT' : '링크';
   thumb.appendChild(badge);
+  if (isFeatured) {
+    const star = document.createElement('span');
+    star.className = 'badge badge-featured';
+    star.textContent = '★ 추천';
+    thumb.appendChild(star);
+  }
 
   const title = document.createElement('h3');
   title.textContent = game.title;
@@ -292,10 +302,43 @@ function renderManageList() {
   );
 }
 
+/* 어드민 창 안의 "추천 게임" 지정 (허브에 1개만, 금색으로 표시되고 맨 앞에 놓임) */
+function renderFeaturedControl() {
+  const sel = $('#featured-select');
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = '— 추천 없음 —';
+  sel.replaceChildren(none, ...state.games.map((g) => {
+    const o = document.createElement('option');
+    o.value = g.id;
+    o.textContent = g.title;
+    return o;
+  }));
+  sel.value = state.featured && state.games.some((g) => g.id === state.featured) ? state.featured : '';
+  $('#featured-status').textContent = state.featured ? '' : '현재 추천 게임이 없습니다.';
+}
+
+$('#featured-save').addEventListener('click', async () => {
+  if (!isAdmin()) return;
+  const id = $('#featured-select').value || null;
+  const status = $('#featured-status');
+  status.textContent = '저장 중…';
+  try {
+    await adminCall({ action: 'feature', id });
+  } catch {
+    status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+    return;
+  }
+  state.featured = id;
+  render();
+  status.textContent = id ? '추천 게임을 지정했어요.' : '추천을 해제했어요.';
+});
+
 function openModal() {
   lastFocus = document.activeElement;
   errorBox.hidden = true;
   form.reset();
+  renderFeaturedControl();
   renderManageList();
   modal.hidden = false;
   form.elements.title.focus();

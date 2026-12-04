@@ -19,6 +19,7 @@
 import { requireHubLaunch } from './gate.js';
 import { initInputMode } from './input.js';
 import { getNickname } from './auth.js';
+import { createFx, sfx, isMuted, setMuted, unlockAudio } from './fx.js';
 
 const SWIPE_MIN = 28;
 
@@ -39,6 +40,7 @@ export function runArcade(def) {
     <div id="ar-hud">
       <div class="sc"><small>점수</small><span id="ar-score">0</span></div>
       <div class="mid"><div id="ar-best"></div><div id="ar-extra"></div></div>
+      <button id="ar-mute" aria-label="소리">🔊</button>
       <button id="ar-pause" aria-label="일시정지">⏸</button>
     </div>
     <div class="ar-screen" id="ar-title"><div class="ar-panel">
@@ -71,7 +73,8 @@ export function runArcade(def) {
 
   const api = {
     w: 0, h: 0, ctx, score: 0, best: saved.best, state: 'title', time: 0,
-    keys: new Set(), pointer: { x: 0, y: 0, down: false },
+    keys: new Set(), pointer: { x: 0, y: 0, down: false }, fx: createFx(), sfx,
+    vibrate(ms) { try { navigator.vibrate?.(ms); } catch { /* 무시 */ } },
     setScore(n) { this.score = Math.max(0, Math.floor(n)); },
     addScore(n) { this.setScore(this.score + n); },
     gameOver(msg) { finish(msg); },
@@ -101,7 +104,15 @@ export function runArcade(def) {
   refreshNick();
   window.addEventListener('rift:auth-change', refreshNick);
 
+  const muteBtn = $('ar-mute');
+  const syncMute = () => { muteBtn.textContent = isMuted() ? '🔇' : '🔊'; };
+  syncMute();
+  muteBtn.addEventListener('click', () => { setMuted(!isMuted()); syncMute(); sfx.play('click'); });
+  window.addEventListener('pointerdown', unlockAudio, { once: true });
+  window.addEventListener('keydown', unlockAudio, { once: true });
+
   function start() {
+    api.fx.clear(); sfx.play('click');
     api.score = 0; api.time = 0; api.keys.clear(); api.pointer.down = false;
     def.reset(api);
     setState('play');
@@ -115,6 +126,7 @@ export function runArcade(def) {
     $('ar-onew').hidden = !isBest || api.score === 0;
     $('ar-oscore').textContent = api.score; $('ar-obest').textContent = api.best;
     overAt = performance.now();
+    sfx.play(isBest && api.score > 0 ? 'fanfare' : 'over'); api.vibrate(120);
     setState('over');
   }
   function pause() { if (api.state === 'play') setState('pause'); }
@@ -177,8 +189,13 @@ export function runArcade(def) {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (api.state === 'play') { api.time += dt; def.update(dt, api); }
+    if (api.state !== 'pause') api.fx.update(dt);
     ctx.clearRect(0, 0, api.w, api.h);
+    ctx.save();
+    if (api.fx.shakeAmt > 0) ctx.translate((Math.random() - 0.5) * api.fx.shakeAmt, (Math.random() - 0.5) * api.fx.shakeAmt);
     def.draw(ctx, api);
+    api.fx.draw(ctx);
+    ctx.restore();
     if (api.state === 'play' && api.score !== lastScore) { lastScore = api.score; $('ar-score').textContent = api.score; }
     if (api.state !== 'title') {
       $('ar-best').textContent = `최고 ${api.best}`;
