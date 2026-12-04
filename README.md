@@ -14,6 +14,8 @@ shared/           모든 허브 게임이 공유하는 모듈
   input.js        터치/키보드 입력 모드 감지 (data-input 속성, rift:input-mode 이벤트)
   supabase.js     공유 Supabase 연결 (Rift-Hub 프로젝트, publishable key만 사용)
   guard.js        개발자 도구 차단 (소프트 억제)
+  guard-boot.js   허브·모든 게임 <head>에서 guard.js를 켜는 부트스트랩 (localhost에서는 꺼짐, ?guard=1로 강제)
+  arcade.js/css   2D 캔버스 게임 공용 틀 (타이틀·일시정지·게임오버·최고점수·입력 모드)
   render.js       Three.js 렌더러/조명 공용 설정
   quality.js      고품질 / 밸런스 모드
 ```
@@ -25,6 +27,10 @@ shared/           모든 허브 게임이 공유하는 모듈
   { "id": "my-game", "title": "내 게임", "description": "설명", "thumbnail": "games/my-game/thumb.png", "tags": ["3D"], "path": "games/my-game/index.html" }
   ```
 - 외부 게임: 허브의 숨겨진 어드민 입구(푸터 "© Rift Hub" 5번 클릭 또는 Ctrl+Alt+A)로 등록합니다. 이 브라우저(localStorage)에만 저장됩니다.
+
+## 개발자 콘솔 차단
+
+새 페이지(허브/게임)를 만들 때 `<head>`에 `<script type="module" src="(경로)/shared/guard-boot.js"></script>`를 꼭 넣습니다. F12·Ctrl+Shift+I/J/C·Ctrl+U·우클릭 차단, console 무력화, 개발자 도구가 열리면 화면 가림.
 
 ## 실행
 

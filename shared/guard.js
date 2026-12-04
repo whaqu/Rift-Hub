@@ -50,12 +50,23 @@ function devtoolsLikelyOpen() {
   return widthGap || heightGap;
 }
 
+/** 개발자 도구가 열려 있으면 debugger 문에서 멈추므로 시간이 길게 걸립니다 (분리된 창 대응). */
+function debuggerStalls() {
+  const t = performance.now();
+  // eslint-disable-next-line no-debugger
+  (function () { debugger; })();
+  return performance.now() - t > 120;
+}
+
 /**
  * 게임 시작 전에 한 번 호출합니다.
  * @param {{ enabled?: boolean, onDetect?: () => void, onRestore?: () => void }} options
  */
 export function enableDevtoolsGuard({ enabled = true, onDetect, onRestore } = {}) {
   if (!enabled) return;
+
+  // 0) 이미 열려 있던 콘솔 화면 비우기
+  try { console.clear(); } catch { /* 무시 */ }
 
   // 1) 콘솔 무력화
   const noop = () => {};
@@ -81,7 +92,7 @@ export function enableDevtoolsGuard({ enabled = true, onDetect, onRestore } = {}
     const overlay = document.getElementById('rift-guard-overlay') || createOverlay();
     let open = false;
     setInterval(() => {
-      const nowOpen = devtoolsLikelyOpen();
+      const nowOpen = devtoolsLikelyOpen() || debuggerStalls();
       if (nowOpen !== open) {
         open = nowOpen;
         overlay.style.display = open ? 'flex' : 'none';
