@@ -17,6 +17,7 @@ import { rpc, getDeviceToken } from './supabase.js';
 const SESSION_KEY = 'rift:session';
 const NICK_KEY = 'rift:nick';
 const EVENT = 'rift:auth-change';
+export const KICKED_EVENT = 'rift:kicked';   // 다른 기기 로그인으로 밀려났을 때 (session-watch.js 가 안내 화면을 띄움)
 
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* 저장 불가 환경 */ } };
@@ -111,14 +112,20 @@ export async function changePassword(oldPassword, newPassword) {
 }
 
 /**
- * 시작할 때 한 번 호출: 세션이 아직 유효한지 서버에 확인합니다.
- * 서버가 "만료/없음"이라고 답하면 로그아웃 처리, 네트워크 오류면 그대로 둡니다.
+ * 세션이 아직 유효한지 서버에 확인합니다 (시작할 때 + session-watch.js 가 주기적으로 호출).
+ * 서버가 "만료/없음"이라고 답하면 로그아웃 처리, 다른 기기 로그인으로 밀려났으면 로그아웃 + KICKED_EVENT,
+ * 네트워크 오류면 그대로 둡니다. (계정당 동시 접속 1개: 새로 로그인한 기기만 살아남음)
  */
 export async function refreshSession() {
   const t = getSessionToken();
   if (!t) return null;
   const r = await rpc('hub_me', { p_token: t }, 6000);
   if (r === undefined) return getNickname();     // 오프라인: 캐시 유지
+  if (r && r.kicked) {                           // 다른 기기에서 같은 계정으로 로그인함 → 이 기기는 밀려남
+    clearSession();
+    window.dispatchEvent(new CustomEvent(KICKED_EVENT));
+    return null;
+  }
   if (r === null) { clearSession(); return null; }
   if (r.nickname !== read(NICK_KEY)) { write(NICK_KEY, r.nickname); emit(); }
   return r.nickname;

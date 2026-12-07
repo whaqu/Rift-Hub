@@ -345,3 +345,27 @@ main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding-bottom: 80
 .cat-item em { font-style: normal; font-size: 12px; opacity: .6; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 999px; }
 .cat-item:hover { background: rgba(255,255,255,0.09); }
 .cat-item.active { background: linear-gradient(120deg, rgba(139,107,255,0.55), rgba(90,170,255,0.45)); color: #fff; }
+
+
+/* ───────── 리프트 토큰 / 퀘스트 ───────── */
+.coin { display: inline-block; width: 1.15em; height: 1.15em; border-radius: 50%; vertical-align: -0.2em;
+  background: radial-gradient(circle at 35% 30%, #fff3a6, #ffd84a 45%, #e8890c 100%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.45), inset 0 -3px 4px rgba(140,70,0,0.45), 0 0 14px rgba(255,200,40,0.5); position: relative; }
+.coin::after { content: ''; position: absolute; inset: 27%; border-radius: 50%; background: linear-gradient(135deg, #8b6bff, #ff6bd6); opacity: .85; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.token-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px; border-radius: 999px; font-size: 22px; line-height: 1;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,216,74,0.5); color: #ffe9a0; cursor: pointer; box-shadow: 0 0 18px rgba(255,200,40,0.18); transition: transform .15s, box-shadow .2s; }
+.token-btn:hover { transform: translateY(-1px) scale(1.04); box-shadow: 0 0 26px rgba(255,200,40,0.4); }
+.token-btn .coin { font-size: 22px; }
+.token-count { font: 800 14px/1 system-ui, sans-serif; min-width: 1ch; }
+.quest-balance { font-size: 15px; color: #ffe9a0; margin-left: 4px; }
+.quest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.quest { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); }
+.quest.done { opacity: .55; }
+.quest-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.quest-info b { font-size: 14.5px; overflow-wrap: anywhere; }
+.quest-info span, .quest-info small { font-size: 12.5px; color: var(--muted); }
+.quest-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+.quest-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd84a, #ff9f1c); }
+.quest-go { height: 38px; padding: 0 16px; font-size: 13px; white-space: nowrap; }
+.quest-check { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(120,255,160,0.6); background: rgba(120,255,160,0.15); color: #8dffb0; font-weight: 800; }
+@media (max-width: 560px) { .topbar .search { min-width: 0; } .token-btn { padding: 0 9px; } }

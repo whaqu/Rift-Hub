@@ -3,6 +3,9 @@
  * 완벽하게 맞추면(PERFECT) 연속 보너스와 함께 블록이 다시 넓어진다. 높이마다 배경이 노을 → 구름 → 우주로 바뀐다.
  */
 import { runArcade, rand, clamp } from '../../shared/arcade.js';
+import { createRunTracker } from '../../shared/rift-token.js';
+
+const RUN = createRunTracker('stack-50');   // 리프트 토큰: 50층 (판정은 서버)
 
 const H = 30;
 let S, A;
@@ -63,6 +66,7 @@ function drop(api) {
     api.fx.burst(left + overlap / 2, sy, { n: 6, color: `hsl(${c.hue} 80% 70%)`, speed: 110, g: 300, size: 3, spread: Math.PI, angle: -Math.PI / 2 });
   }
   const floors = S.stack.length - 1;
+  RUN.report(floors);
   if (floors % 10 === 0) {
     api.fx.banner(`${floors}층 돌파!`, '#ffe66d', `+${floors}점`); api.fx.flash('#fff', 0.35); api.slowmo(0.45, 0.35); api.sfx.play('fanfare'); api.addScore(floors);
     api.fx.burst(api.w / 2, api.h * 0.35, { n: 70, color: ['#ffe66d', '#ff7ad9', '#6dff8b', '#4dd6ff'], speed: 340, g: 260, size: 5, life: 1.3 });
@@ -143,6 +147,7 @@ function draw(ctx, api) {
 }
 
 runArcade({
+  onStart: () => RUN.begin(),
   slug: 'stack-tower', musicRoot: 123.5,
   title: '스택 타워',
   tag: '타이밍',

@@ -8,6 +8,7 @@
  * 클라이언트 측 억제라 우회할 수 있으므로 점수·재화는 서버에서 검증합니다.
  */
 import { enableDevtoolsGuard } from './guard.js';
+import './session-watch.js'; // 같은 계정으로 다른 기기에서 접속하면 이 기기를 내보냄 (모든 페이지가 이 파일을 불러오므로 여기서 함께 켠다)
 
 const host = location.hostname;
 const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '';

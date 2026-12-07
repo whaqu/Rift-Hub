@@ -55,6 +55,7 @@ export function getDeviceToken() {
 
 /** RPC 호출. 실패(네트워크/서버 오류/시간 초과)하면 undefined. 서버가 null을 돌려주면 null. */
 export async function rpc(fn, args = {}, timeoutMs = 6000) {
+  if (globalThis.__riftBlocked) return undefined;   // 다른 기기로 밀려난 페이지는 서버 호출을 멈춘다 (session-watch.js)
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

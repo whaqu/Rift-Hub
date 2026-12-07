@@ -70,3 +70,12 @@ npx serve .
 
 - 서버가 안 되면 게임은 localStorage만으로 계속 동작해야 합니다.
 - 서버 검증은 "그럴듯한지" 확인하는 수준입니다. 예: feed-animals는 총 수익 증가량이 (경과 시간 × 기지 수익률)을 넘으면 랭킹에서 제외합니다. 돈이 오가는 거래 등은 서버가 상태를 직접 계산하는 방식으로 따로 만들어야 합니다.
+
+## 단일 접속 / 리프트 토큰 (2026-12-07)
+
+- **계정당 동시 접속 1개**: 같은 계정으로 다른 기기에서 로그인하면 먼저 접속해 있던 기기는 내보내집니다. 서버(`hub_make_session`)가 새 로그인 때 기존 세션을 무효로 만들고, `shared/session-watch.js`(guard-boot가 자동으로 불러옴)가 15초마다 `hub_me`로 확인해 게임은 안내 후 3초 뒤 허브로, 허브는 안내창만 띄웁니다.
+- **리프트 토큰**: 허브 상단 코인 버튼 → 퀘스트 목록. 현재 퀘스트: 무한의 계단 500층 / 먹이 게임 힘 300레벨 / 스택 타워 50층 / 먹자골목 런 5,000점 (각 1개).
+  - 퀘스트 수치는 서버 `hub_quests`(마이그레이션 `20261207_single_session_rift_tokens.sql`)와 클라이언트 `shared/quests.js`에 같은 값으로 두고, `tests/quests.test.mjs`가 일치 여부를 검사합니다.
+  - 판정은 서버: `hub_run_start`(판 시작 시각 기록) → `hub_quest_claim`(점수·최소 소요 시간 확인, 기기당 퀘스트별 1번). 힘 레벨은 서버에 저장된 플레이어 기록으로 판정. 토큰은 로그인한 계정에만 쌓이고 장부 `hub_token_ledger`(사용 시 delta<0 행 추가)에 기록.
+  - 새 퀘스트 추가: ① `shared/quests.js` ② 서버 마이그레이션의 `hub_quests` insert ③ 게임에서 `createRunTracker(id)`의 `begin()`/`report(점수)` 호출.
+- **테스트**: `node --test tests/*.test.mjs` (클라이언트), `supabase/tests/*.test.sql` (서버 시나리오 — 마이그레이션 뒤에 실행, 끝에서 일부러 예외를 던져 롤백, `ALL_PASSED`가 나오면 통과).

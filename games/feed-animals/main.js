@@ -23,6 +23,8 @@ import {
 } from './models.js';
 import { loadSave, writeSave, adoptSave, clearSave, animalIncome, plotAnimals, totalIncome } from './save.js';
 import { getNickname } from '../../shared/auth.js';
+import { claimServerQuest } from '../../shared/rift-token.js';
+import { questById } from '../../shared/quests.js';
 import { cloud } from './cloud.js';
 import { loadRanking, submitRanking, removeRanking, hasRankingName, topBy } from './ranking.js';
 
@@ -180,6 +182,8 @@ function init() {
     cloud.sync(save.name, save).then(onSynced);
   }
   function onSynced(r) {
+    // 리프트 토큰: 힘 레벨 목표를 넘으면 서버에 신청 (서버가 저장된 기록으로 판정)
+    if (r && r.ok && save.level >= questById('feed-level-300').goal) claimServerQuest('feed-level-300');
     if (r && r.error === 'name_taken' && account) {
       toast('계정 닉네임이 다른 기록과 겹쳐요. 허브에서 문의해 주세요.');
     } else if (r && r.error === 'name_taken') { // 서버에 같은 닉네임이 이미 있음 → 새 손님 이름으로

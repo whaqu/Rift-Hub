@@ -4,6 +4,9 @@
  * 틀리면 추락! 시간 게이지가 다 닳아도 끝. 빠르게 올라 피버를 모으고 100층마다 새로운 세계로.
  */
 import { runArcade, rand, clamp } from '../../shared/arcade.js';
+import { createRunTracker } from '../../shared/rift-token.js';
+
+const RUN = createRunTracker('stairs-500');   // 리프트 토큰: 500층 (판정은 서버)
 
 const SW = 74;       // 계단 한 칸의 가로 이동
 const SH = 36;       // 한 칸의 높이
@@ -75,6 +78,7 @@ function step(api, need) {
     }
   }
   S.best = Math.max(S.best, S.n);
+  RUN.report(S.n);
   const b = biomeAt(S.n);
   if (S.n > 0 && S.n % BIOME_LEN === 0) {
     S.banner = { t: `${S.n}층 · ${BIOMES[b].name}`, life: 2.6 }; S.flash = 0.6; api.sfx.play('fanfare');
@@ -253,6 +257,7 @@ function draw(ctx, api) {
 }
 
 runArcade({
+  onStart: () => RUN.begin(),
   debugState: () => S,
   slug: 'infinite-stairs',
   title: '무한의 계단',

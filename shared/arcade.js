@@ -7,6 +7,7 @@
  *   runArcade({
  *     slug, title, tag, desc, accent, howKb, howTouch,
  *     reset(api),            // 새 판 준비 (타이틀 배경용으로도 한 번 호출됨)
+ *     onStart(api),          // 선택: 진짜 판이 시작될 때만 (리프트 토큰 판 시작 기록 등)
  *     update(dt, api),       // 초 단위 dt (최대 0.05)
  *     draw(ctx, api),        // css px 좌표계 (api.w × api.h)
  *     onKey(key, api), onTap(x, y, api), onSwipe(dir, api), onPointer(type, x, y, api),
@@ -124,6 +125,7 @@ export function runArcade(def) {
     music.start(def.musicRoot || 110);
     api.score = 0; api.time = 0; api.keys.clear(); api.pointer.down = false;
     def.reset(api);
+    def.onStart?.(api);   // 진짜 판 시작 (타이틀 배경용 reset 과 구분됨)
     setState('play');
   }
   let overAt = 0;

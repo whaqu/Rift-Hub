@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { requireHubLaunch } from '../../shared/gate.js';
 import { initInputMode } from '../../shared/input.js';
+import { createRunTracker } from '../../shared/rift-token.js';
 import { getQualityPreset } from '../../shared/quality.js';
 import { World, CHUNK_LEN } from './world.js';
 import {
@@ -123,6 +124,8 @@ function boot() {
   let parts = [];
   const partGeo = new THREE.SphereGeometry(0.1, 6, 5);
   const partMats = { coin: new THREE.MeshBasicMaterial({ color: 0xffd23a }), dust: new THREE.MeshBasicMaterial({ color: 0xc9b9d6, transparent: true, opacity: 0.8 }), star: new THREE.MeshBasicMaterial({ color: 0xff7a3a }) };
+
+  const TOKEN_RUN = createRunTracker('runner-5000');   // 리프트 토큰: 5,000점 (판정은 서버)
 
   function resetState(mode) {
     Object.assign(S, {
@@ -329,6 +332,7 @@ function boot() {
     S.mode = 'run'; S.intro = 0; S.t = 0;
     showOnly(null); $('hud').classList.add('playing');
     unlockAudio();
+    TOKEN_RUN.begin();
   }
   function restart() {
     clearWorld();
@@ -338,6 +342,7 @@ function boot() {
     S.speed = 14;
     topUpWorld();
     refreshHud(true);
+    TOKEN_RUN.begin();
   }
   function togglePause(force) {
     if (S.mode !== 'run') return;
@@ -412,7 +417,7 @@ function boot() {
   const hud = { score: -1, burgers: -1, meters: -1 };
   function refreshHud(force) {
     const sc = Math.floor(S.score), bg = S.burgers, mt = Math.floor(S.dist);
-    if (force || sc !== hud.score) { $('score').textContent = sc.toLocaleString(); hud.score = sc; }
+    if (force || sc !== hud.score) { $('score').textContent = sc.toLocaleString(); hud.score = sc; TOKEN_RUN.report(sc); }
     if (force || bg !== hud.burgers) { $('burgers').textContent = bg; hud.burgers = bg; }
     if (force || mt !== hud.meters) { $('meters').textContent = mt; hud.meters = mt; }
     const box = $('power');
