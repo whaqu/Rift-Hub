@@ -14,13 +14,40 @@ const modal = $('#quest-modal');
 const list = $('#quest-list');
 let lastFocus = null;
 let loading = false;
+let lastBalance = null;   // 마지막으로 서버가 알려 준 잔액 (실패 시 표시용)
 
+/** 서버에서 확인한 잔액만 보여 줍니다. 확인 전(n === null)에는 숫자 대신 '…' (0이 잠깐 보였다 바뀌는 깜빡임 방지) */
 function setBalance(n) {
   const has = getNickname() !== null;
+  const text = n === null ? '…' : String(n);
   countEl.hidden = !has;
-  countEl.textContent = String(n ?? 0);
-  $('#quest-balance').textContent = has ? `× ${n ?? 0}` : '';
-  btn.title = has ? `리프트 토큰 ${n ?? 0}개` : '리프트 토큰 퀘스트';
+  countEl.textContent = text;
+  $('#quest-balance').textContent = has ? `× ${text}` : '';
+  btn.title = has ? (n === null ? '리프트 토큰 확인 중…' : `리프트 토큰 ${n}개`) : '리프트 토큰 퀘스트';
+}
+
+function showLoading() {
+  list.replaceChildren();
+  const li = document.createElement('li');
+  li.className = 'quest-loading';
+  li.setAttribute('role', 'status');
+  li.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>퀘스트를 불러오는 중…</span>';
+  list.append(li);
+}
+
+function showError() {
+  list.replaceChildren();
+  const li = document.createElement('li');
+  li.className = 'quest-loading';
+  const msg = document.createElement('span');
+  msg.textContent = '서버에 연결하지 못했어요.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn';
+  retry.textContent = '다시 시도';
+  retry.addEventListener('click', refresh);
+  li.append(msg, retry);
+  list.append(li);
 }
 
 /** 서버 목록에 클라이언트 표시 정보(게임 이름·설명·경로)를 합칩니다. 서버가 모르는 항목은 무시. */
@@ -71,15 +98,17 @@ async function refresh() {
   $('#quest-hint').textContent = loggedIn
     ? '조건을 달성하면 토큰이 자동으로 지급돼요. (서버가 확인해요)'
     : '토큰은 로그인한 계정에만 쌓여요. 로그인하고 도전해 보세요!';
-  render(QUESTS.map((q) => ({ ...q, title: `${q.gameName} · ${q.text}`, reward: 1, done: false })), false);   // 서버 응답 전 임시 표시
-  setBalance(0);
+  showLoading();                       // 서버 확인이 끝나기 전에는 목록·잔액을 보여 주지 않음
+  if (loggedIn) setBalance(null);
   const r = await fetchQuests();
   loading = false;
   if (r && Array.isArray(r.quests)) {
     render(merge(r.quests), r.logged_in);
-    setBalance(r.balance);
-  } else if (r === undefined) {
-    $('#quest-hint').textContent = '서버에 연결하지 못했어요. 목록은 기본 정보예요.';
+    lastBalance = r.logged_in ? r.balance : null;
+    setBalance(r.logged_in ? r.balance : 0);
+  } else {
+    showError();
+    if (loggedIn) setBalance(lastBalance);
   }
 }
 
@@ -98,14 +127,15 @@ btn.addEventListener('click', open);
 modal.addEventListener('click', (e) => { if (e.target.closest('[data-close-quest]')) close(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
 window.addEventListener('rift:token-earned', () => { if (!modal.hidden) refresh(); });
-onAuthChange(() => { setBalance(0); if (!modal.hidden) refresh(); else if (getNickname()) quietBalance(); });
+onAuthChange(() => { lastBalance = null; setBalance(getNickname() ? null : 0); if (!modal.hidden) refresh(); else if (getNickname()) quietBalance(); });
 // 탭이 다시 보일 때(게임에서 받고 돌아왔을 때) 잔액 갱신
 document.addEventListener('visibilitychange', () => { if (!document.hidden && getNickname() && modal.hidden) quietBalance(); });
 
 async function quietBalance() {
   const r = await fetchQuests();
-  if (r && r.logged_in) setBalance(r.balance);
+  if (r && r.logged_in) { lastBalance = r.balance; setBalance(r.balance); }
+  else if (lastBalance === null && getNickname()) setBalance(null);
 }
 
-setBalance(0);
+setBalance(getNickname() ? null : 0);   // 로그인 상태면 서버 확인 전까지 '…'
 if (getNickname()) quietBalance();
