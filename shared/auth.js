@@ -12,7 +12,7 @@
  *
  * 서버 DB: supabase/migrations/20261204_hub_accounts.sql (hub_register / hub_login / hub_me / hub_logout / hub_change_password)
  */
-import { rpc, getDeviceToken } from './supabase.js';
+import { rpc, getDeviceToken, isQuotaBlocked, QUOTA_MESSAGE } from './supabase.js';
 
 const SESSION_KEY = 'rift:session';
 const NICK_KEY = 'rift:nick';
@@ -76,7 +76,7 @@ const ERRORS = {
 };
 
 function explain(r) {
-  if (r === undefined) return '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  if (r === undefined) return isQuotaBlocked() ? QUOTA_MESSAGE : '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
   if (r && r.error === 'locked') return `비밀번호를 여러 번 틀려서 잠겼어요. ${r.retry ?? 120}초 뒤에 다시 해 주세요.`;
   return ERRORS[r?.error] ?? '요청에 실패했어요.';
 }

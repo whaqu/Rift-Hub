@@ -4,6 +4,7 @@
  */
 import { launchGame } from '../shared/gate.js';
 import { fetchQuests } from '../shared/rift-token.js';
+import { isQuotaBlocked, QUOTA_MESSAGE } from '../shared/supabase.js';
 import { QUESTS, questById } from '../shared/quests.js';
 import { getNickname, onAuthChange } from '../shared/auth.js';
 
@@ -40,7 +41,7 @@ function showError() {
   const li = document.createElement('li');
   li.className = 'quest-loading';
   const msg = document.createElement('span');
-  msg.textContent = '서버에 연결하지 못했어요.';
+  msg.textContent = isQuotaBlocked() ? QUOTA_MESSAGE : '서버에 연결하지 못했어요.';
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'btn';

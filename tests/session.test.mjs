@@ -47,3 +47,17 @@ test('밀려난 페이지는 서버 호출을 막는다 (__riftBlocked)', async 
   globalThis.__riftBlocked = false;
   assert.deepEqual(await rpc('anything', {}), { ok: true });
 });
+
+test('402(사용량 한도 초과)는 연결 실패와 다른 안내 문구', async () => {
+  const { isQuotaBlocked, rpc, QUOTA_MESSAGE } = await import('../shared/supabase.js');
+  const { login } = await import('../shared/auth.js');
+  globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({}) });
+  const r = await login('a', 'secret1');
+  assert.equal(isQuotaBlocked(), true);
+  assert.equal(r.message, QUOTA_MESSAGE);
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  assert.equal((await login('a', 'secret1')).message, '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
+  await rpc('x', {});
+  assert.equal(isQuotaBlocked(), false);
+});

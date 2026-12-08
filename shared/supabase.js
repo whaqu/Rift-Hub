@@ -53,6 +53,11 @@ export function getDeviceToken() {
   }
 }
 
+let lastStatus = 200;
+/** 마지막 RPC가 402(Supabase 사용량 한도 초과로 서비스 제한)였는지 — 연결 문제와 구분해 안내하기 위함 */
+export function isQuotaBlocked() { return lastStatus === 402; }
+export const QUOTA_MESSAGE = '서버 사용량 한도를 넘어 잠시 이용할 수 없어요. 복구되면 다시 시도해 주세요.';
+
 /** RPC 호출. 실패(네트워크/서버 오류/시간 초과)하면 undefined. 서버가 null을 돌려주면 null. */
 export async function rpc(fn, args = {}, timeoutMs = 6000) {
   if (globalThis.__riftBlocked) return undefined;   // 다른 기기로 밀려난 페이지는 서버 호출을 멈춘다 (session-watch.js)
@@ -65,9 +70,11 @@ export async function rpc(fn, args = {}, timeoutMs = 6000) {
       body: JSON.stringify(args),
       signal: ctrl.signal,
     });
+    lastStatus = res.status;
     if (!res.ok) return undefined;
     return await res.json();
   } catch {
+    lastStatus = 0;
     return undefined;
   } finally {
     clearTimeout(timer);
