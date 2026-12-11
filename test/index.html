@@ -76,6 +76,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .switch[aria-checked=true]{background:linear-gradient(180deg,#fff,#bbb)}.switch[aria-checked=true] i{translate:28px 0;background:radial-gradient(circle at 35% 28%,#555,#000)}
 @media(max-width:520px){#switches{grid-template-columns:repeat(5,56px);gap:16px 14px}.switch{width:56px}.switch[aria-checked=true] i{translate:20px 0}}
 .scene.trip .label h1{visibility:hidden}.scene.trip .label p{display:inline-block;padding:6px 16px;border-radius:99px;background:#000;color:#fff}
+body.tripping header,body.tripping #tabs{visibility:hidden}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:30;width:100%;height:100%}
 @media(max-width:520px){#cards{grid-template-columns:1fr}.card{min-height:0;gap:4px}.card div{display:flex;flex-wrap:wrap;column-gap:18px}.col{width:160px}.tile{height:124px}}
 @media(max-height:620px){.label p{display:none}.label{top:72px}}
@@ -1811,34 +1812,45 @@ const pointer = (extra = {}) => ({
   // still grain: after staring at the motion, this appears to swim
   still.width = still.height = 256;
   { const g = still.getContext('2d'); for (let i = 0; i < 9000; i++) { const v = rnd(30, 210) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(rnd(0, 256), rnd(0, 256), rnd(1, 4), 0, 6.283); g.fill(); } }
+  const SECONDS = 12;
   function setTrip(on) {
-    trip = on; left = 30; t = 0; scene.classList.toggle('trip', on); $('#illusion').setAttribute('aria-pressed', on); $('#moirekind').hidden = on;
-    say('moiremsg', on ? 'Stare at the dot. 30' : DEFAULT);
+    trip = on; left = SECONDS; t = 0; scene.classList.toggle('trip', on); document.body.classList.toggle('tripping', on); $('#illusion').setAttribute('aria-pressed', on); $('#moirekind').hidden = on;
+    say('moiremsg', on ? `Stare at the dot. ${SECONDS}` : DEFAULT);
+  }
+  // one big spiral that seems to rush outward; stare, then the still picture appears to pull inward
+  function spiral(c, cx, cy, big, turn) {
+    const ARMS = 8, TWIST = 5.5, STEPS = 220, inner = 6, w = 3.1416 / ARMS;
+    c.fillStyle = '#000'; c.fillRect(cx - big, cy - big, big * 2, big * 2); c.fillStyle = '#fff'; c.beginPath();
+    for (let k = 0; k < ARMS; k++) {
+      const base = k / ARMS * 6.283 - turn;
+      for (let i = 0; i <= STEPS; i++) { const r = inner * (big / inner) ** (i / STEPS), a = base + TWIST * Math.log(r / inner); i ? c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      for (let i = STEPS; i >= 0; i--) { const r = inner * (big / inner) ** (i / STEPS), a = base + w + TWIST * Math.log(r / inner); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      c.closePath();
+    }
+    c.fill();
   }
   function hypnosis(c, dt, W, H) {
-    const cx = W / 2, cy = midY(H);
+    const cx = W / 2, cy = midY(H), big = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
     if (left > 0) {
       const before = Math.ceil(left); left -= dt;
-      if (Math.ceil(left) !== before) { say('moiremsg', left > 0 ? `Stare at the dot. ${Math.ceil(left)}` : 'Now look at your hand.'); if (left <= 0) sweep(900, 220, 1.2, 0.4); }
+      if (Math.ceil(left) !== before) {
+        if (left > 0) { say('moiremsg', `Stare at the dot. ${Math.ceil(left)}`); note(220 + (SECONDS - left) * 45, 0.25, 'sine', 0.2); }
+        else { say('moiremsg', 'Now look at your hand.'); sweep(220, 36, 1.6, 0.9); noise(1.2, 500, 0.8, 'lowpass'); }
+      }
     }
     c.clearRect(0, 0, W, H);
-    if (left <= 0) { c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H); return; }
-    // rings of spiral arms, neighbours turning opposite ways; about 2.5 stripes pass any point each second
-    const ARMS = 24, RINGS = 7, big = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
-    c.fillStyle = '#fff';
-    for (let i = RINGS - 1; i >= 0; i--) {
-      const outer = big * ((i + 1) / RINGS) ** 1.35, dir = i % 2 ? -1 : 1, turn = dir * t * 0.65, twist = dir * 0.55;
-      c.save(); c.beginPath(); c.arc(cx, cy, outer, 0, 6.283); c.clip(); c.fillStyle = '#000'; c.fill(); c.fillStyle = '#fff'; c.beginPath();
-      for (let k = 0; k < ARMS; k++) {
-        const a = k / ARMS * 6.283 + turn, w = 3.1416 / ARMS;
-        c.moveTo(cx, cy);
-        c.quadraticCurveTo(cx + Math.cos(a + twist) * outer * 0.55, cy + Math.sin(a + twist) * outer * 0.55, cx + Math.cos(a) * outer * 1.08, cy + Math.sin(a) * outer * 1.08);
-        c.lineTo(cx + Math.cos(a + w) * outer * 1.08, cy + Math.sin(a + w) * outer * 1.08);
-        c.quadraticCurveTo(cx + Math.cos(a + w + twist) * outer * 0.55, cy + Math.sin(a + w + twist) * outer * 0.55, cx, cy);
-      }
-      c.fill(); c.restore();
+    if (left > 0) {
+      // 8 arms at 2.36 radians a second: 3 stripes pass any point each second, strong but not a strobe
+      spiral(c, cx, cy, big, t * 2.36);
+      dot(c, cx, cy, 14, '#000'); dot(c, cx, cy, 6);
+      return;
     }
-    dot(c, cx, cy, 16, '#000'); dot(c, cx, cy, 5);
+    c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H);
+    const size = Math.min(W * 0.24, 150);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${size}px system-ui, sans-serif`; c.lineJoin = 'round';
+    c.strokeStyle = '#000'; c.lineWidth = size * 0.18; c.strokeText('BOOM!', cx, cy); c.fillStyle = '#fff'; c.fillText('BOOM!', cx, cy);
+    c.textBaseline = 'alphabetic';
+    const flash = 1 + left / 0.5; if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 0.85})`; c.fillRect(0, 0, W, H); left -= dt; }
   }
   const p = pointer({ down: () => note(rnd(300, 600), 0.4, 'sine', 0.15) });
   function pattern(c, cx, cy, R, turn) {
