@@ -87,6 +87,7 @@ body.tripping header,body.tripping #tabs{visibility:hidden}
   <div id="panel">
     <div class="bar"><button id="menu" aria-expanded="false">Menu</button><b>Interaction Playground</b><button id="sound" aria-pressed="true">Sound on</button></div>
     <div id="cards" inert>
+      <div class="card"><strong>Boom</strong><div><button data-go="40">Boom</button></div></div>
       <div class="card"><strong>Wonder</strong><div><button data-go="29">Ferrofluid</button><button data-go="30">Blackhole</button><button data-go="31">Attractor</button><button data-go="32">Chladni</button><button data-go="33">Coral</button><button data-go="34">Morph</button><button data-go="35">Smoke</button><button data-go="36">Moire</button><button data-go="37">Chaos</button><button data-go="38">Tunnel</button><button data-go="39">Liquid</button></div></div>
       <div class="card"><strong>Flow</strong><div><button data-go="0">Waves</button><button data-go="4">Wall</button><button data-go="7">Magnet</button><button data-go="9">Cloth</button><button data-go="10">Sand</button><button data-go="11">Fireworks</button><button data-go="13">Orbit</button><button data-go="24">Flock</button><button data-go="25">Life</button><button data-go="26">Kaleido</button><button data-go="28">Warp</button></div></div>
       <div class="card"><strong>Touch</strong><div><button data-go="1">Balls</button><button data-go="2">Strings</button><button data-go="3">Cards</button><button data-go="8">Pop</button><button data-go="12">Jelly</button><button data-go="14">Pins</button><button data-go="15">Scratch</button><button data-go="27">Plasma</button></div></div>
@@ -278,8 +279,8 @@ body.tripping header,body.tripping #tabs{visibility:hidden}
   </section>
   <section class="scene" data-name="Moire">
     <canvas id="moire" aria-label="Overlapping line patterns"></canvas>
-    <div class="label"><h1>Moire</h1><p id="moiremsg">Slide one pattern over the other.</p></div>
-    <div class="tools"><button class="btn" id="moirekind">Change lines</button><button class="btn" id="illusion" aria-pressed="false">Boom!</button></div>
+    <div class="label"><h1>Moire</h1><p>Slide one pattern over the other.</p></div>
+    <div class="tools"><button class="btn" id="moirekind">Change lines</button></div>
   </section>
   <section class="scene" data-name="Chaos">
     <canvas id="chaos" aria-label="Forty double pendulums"></canvas>
@@ -295,6 +296,11 @@ body.tripping header,body.tripping #tabs{visibility:hidden}
     <canvas id="liquid" aria-label="Liquid metal drops"></canvas>
     <div class="label"><h1>Liquid</h1><p>Bring a drop close. Hold to gather them.</p></div>
     <div class="tools"></div>
+  </section>
+  <section class="scene trip" data-name="Boom">
+    <canvas id="boomart" aria-label="Strong optical illusions"></canvas>
+    <div class="label"><h1>Boom</h1><p id="boommsg"></p></div>
+    <div class="tools"><button class="btn" data-boom="snakes" aria-pressed="true">Snakes</button><button class="btn" data-boom="hole" aria-pressed="false">Hole</button><button class="btn" data-boom="vortex" aria-pressed="false">Vortex</button><button class="btn" data-boom="ghost" aria-pressed="false">Ghost</button></div>
   </section>
 </main>
 <nav id="tabs" role="tablist" aria-label="Choose a toy"><i id="pill"></i></nav>
@@ -1807,56 +1813,7 @@ const pointer = (extra = {}) => ({
 
 /* moire */
 (() => {
-  let kind = 0, t = 0, x = 0, y = 0, trip = false, left = 0;
-  const scene = $('#moire').closest('.scene'), still = el('canvas'), DEFAULT = 'Slide one pattern over the other.';
-  // still grain: after staring at the motion, this appears to swim
-  still.width = still.height = 256;
-  { const g = still.getContext('2d'); for (let i = 0; i < 9000; i++) { const v = rnd(30, 210) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(rnd(0, 256), rnd(0, 256), rnd(1, 4), 0, 6.283); g.fill(); } }
-  const SECONDS = 12;
-  function setTrip(on) {
-    trip = on; left = SECONDS; t = 0; scene.classList.toggle('trip', on); document.body.classList.toggle('tripping', on); $('#illusion').setAttribute('aria-pressed', on); $('#moirekind').hidden = on;
-    say('moiremsg', on ? `Stare at the dot. ${SECONDS}` : DEFAULT);
-  }
-  // one big spiral that seems to rush outward; stare, then the still picture appears to pull inward
-  function spiral(c, cx, cy, big, turn) {
-    const ARMS = 8, TWIST = 5.5, STEPS = 220, inner = 6, w = 3.1416 / ARMS;
-    c.fillStyle = '#000'; c.fillRect(cx - big, cy - big, big * 2, big * 2); c.fillStyle = '#fff'; c.beginPath();
-    for (let k = 0; k < ARMS; k++) {
-      const base = k / ARMS * 6.283 - turn;
-      for (let i = 0; i <= STEPS; i++) { const r = inner * (big / inner) ** (i / STEPS), a = base + TWIST * Math.log(r / inner); i ? c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-      for (let i = STEPS; i >= 0; i--) { const r = inner * (big / inner) ** (i / STEPS), a = base + w + TWIST * Math.log(r / inner); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-      c.closePath();
-    }
-    c.fill();
-  }
-  function hypnosis(c, dt, W, H) {
-    const cx = W / 2, cy = midY(H), big = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
-    if (left > 0) {
-      const before = Math.ceil(left); left -= dt;
-      if (Math.ceil(left) !== before) {
-        if (left > 0) { say('moiremsg', `Stare at the dot. ${Math.ceil(left)}`); note(220 + (SECONDS - left) * 45, 0.25, 'sine', 0.2); }
-        else { say('moiremsg', 'Now look at your hand.'); sweep(220, 36, 1.6, 0.9); noise(1.2, 500, 0.8, 'lowpass'); }
-      }
-    }
-    c.clearRect(0, 0, W, H);
-    if (left > 0) {
-      // 8 arms at 2.36 radians a second: 3 stripes pass any point each second, strong but not a strobe
-      spiral(c, cx, cy, big, t * 2.36);
-      dot(c, cx, cy, 14, '#000'); dot(c, cx, cy, 6);
-      return;
-    }
-    c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H);
-    // same type treatment as the page titles, on a soft dark pool so it stays readable
-    const size = Math.min(W * 0.2, 120), pool = c.createRadialGradient(cx, cy, 0, cx, cy, size * 2.4);
-    pool.addColorStop(0, '#000'); pool.addColorStop(0.55, 'rgba(0,0,0,.85)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
-    dot(c, cx, cy, size * 2.4, pool);
-    c.save();
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px ${getComputedStyle(document.body).fontFamily}`; c.letterSpacing = `${-size * 0.035}px`;
-    c.fillStyle = grad(c, cy - size * 0.4, size * 0.8, '#fff', '#777'); c.fillText('Boom!', cx, cy);
-    c.restore();
-    c.textBaseline = 'alphabetic';
-    const flash = 1 + left / 0.5; if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 0.85})`; c.fillRect(0, 0, W, H); left -= dt; }
-  }
+  let kind = 0, t = 0, x = 0, y = 0;
   const p = pointer({ down: () => note(rnd(300, 600), 0.4, 'sine', 0.15) });
   function pattern(c, cx, cy, R, turn) {
     c.beginPath();
@@ -1869,7 +1826,6 @@ const pointer = (extra = {}) => ({
     init({ W, H }) { x = W / 2 + 30; y = midY(H); },
     draw(c, dt, { W, H }) {
       t += dt;
-      if (trip) return hypnosis(c, dt, W, H);
       const R = Math.min(W * 0.44, (H - TOP - LOW) * 0.44), m = p.at || { x: W / 2 + Math.cos(t * 0.6) * 38, y: midY(H) + Math.sin(t * 0.9) * 26 };
       x += (m.x - x) * Math.min(1, dt * 8); y += (m.y - y) * Math.min(1, dt * 8);
       c.clearRect(0, 0, W, H); c.strokeStyle = '#fff'; c.lineWidth = kind === 1 ? 1.6 : 3.5;
@@ -1878,8 +1834,6 @@ const pointer = (extra = {}) => ({
     }
   }));
   $('#moirekind').onclick = () => { kind = (kind + 1) % 3; note(500 + kind * 120, 0.2); };
-  $('#illusion').onclick = () => { setTrip(!trip); sweep(trip ? 90 : 400, trip ? 360 : 150, 0.8, 0.35); };
-  leave[idx('moire')] = () => { if (trip) setTrip(false); };
 })();
 
 /* chaos: double pendulums */
@@ -1969,6 +1923,126 @@ const pointer = (extra = {}) => ({
       c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(buf, 0, 0, w * RES, h * RES);
     }
   }));
+})();
+
+/* boom: strong optical illusions */
+(() => {
+  const scene = $('#boomart').closest('.scene'), still = el('canvas'), art = el('canvas');
+  const MODES = {
+    snakes: { msg: 'Move your eyes around. Nothing is moving.' },
+    hole: { msg: 'Look at the middle. The hole keeps growing.' },
+    vortex: { msg: 'Stare at the dot.', seconds: 12, after: 'Now look at your hand.' },
+    ghost: { msg: 'Stare at the white dot.', seconds: 10, after: 'Keep looking at the dot.' }
+  };
+  let mode = 'snakes', left = 0, t = 0, drawn = '';
+  still.width = still.height = 256;
+  { const g = still.getContext('2d'); for (let i = 0; i < 9000; i++) { const v = rnd(30, 210) | 0; dot(g, rnd(0, 256), rnd(0, 256), rnd(1, 4), `rgb(${v},${v},${v})`); } }
+
+  function pick(next) {
+    mode = next; t = 0; drawn = ''; left = MODES[mode].seconds || 0;
+    document.body.classList.toggle('tripping', !!left);
+    $$('[data-boom]').forEach(b => b.setAttribute('aria-pressed', b.dataset.boom === mode));
+    say('boommsg', left ? `${MODES[mode].msg} ${left}` : MODES[mode].msg);
+  }
+
+  // rings that seem to turn: black, dark, white, light, repeated, is read by the eye as motion
+  function snakes(c, W, H) {
+    c.fillStyle = '#8c8c8c'; c.fillRect(0, 0, W, H);
+    const R = W < 600 ? 66 : 105, step = R * 2 + 6, cols = Math.ceil(W / step) + 1, rows = Math.ceil(H / step) + 1;
+    const parts = [['#000', 1], ['#595959', 2], ['#fff', 1], ['#c8c8c8', 2]], PERIODS = 18, unit = 6.283 / PERIODS / 6;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = (W - (cols - 1) * step) / 2 + i * step, y = (H - (rows - 1) * step) / 2 + j * step, dir = (i + j) % 2 ? -1 : 1;
+      for (let ring = 0; ring < 5; ring++) {
+        const outer = R * (1 - ring * 0.18), inner = outer - R * 0.16;
+        let a = ring * unit * 3;
+        for (let k = 0; k < PERIODS; k++) for (const [color, size] of parts) {
+          const b = a + dir * size * unit;
+          c.fillStyle = color; c.beginPath(); c.arc(x, y, outer, a, b, dir < 0); c.arc(x, y, inner, b, a, dir > 0); c.fill();
+          a = b;
+        }
+      }
+    }
+  }
+  // a soft black hole on a regular pattern reads as something you are falling into
+  function hole(c, W, H) {
+    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, W, H);
+    const gap = 26;
+    for (let y = (H / 2) % gap, row = 0; y < H + gap; y += gap / 2, row++) for (let x = (W / 2) % gap + (row % 2) * gap / 2 - gap; x < W + gap; x += gap) dot(c, x, y, 4.2, '#111');
+    const R = Math.min(W * 0.55, H * 0.34);
+    c.save(); c.translate(W / 2, H / 2); c.scale(1, 1.12);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, '#000'); g.addColorStop(0.45, '#000'); g.addColorStop(0.72, 'rgba(0,0,0,.72)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    dot(c, 0, 0, R, g); c.restore();
+  }
+  // the negative of a light bulb: look away from it and a glowing one is left behind
+  function bulb(c, W, H) {
+    const s = Math.min(W / 300, H / 560);
+    c.save(); c.translate(W / 2, H / 2); c.scale(s, s); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.arc(0, -45, 86, 2.25, 0.89); c.bezierCurveTo(40, 48, 36, 62, 36, 78); c.lineTo(-36, 78); c.bezierCurveTo(-36, 62, -40, 48, -54, 22); c.fill();
+    for (let i = 0; i < 3; i++) box(c, -34, 86 + i * 17, 68, 12, 6, '#000');
+    box(c, -18, 138, 36, 14, 7, '#000');
+    c.lineWidth = 11; for (let i = 0; i < 9; i++) { const a = Math.PI + i / 8 * Math.PI; c.beginPath(); c.moveTo(Math.cos(a) * 108, -45 + Math.sin(a) * 108); c.lineTo(Math.cos(a) * 142, -45 + Math.sin(a) * 142); c.stroke(); }
+    c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.moveTo(-20, 78); c.lineTo(-26, -30); for (let i = 1; i <= 4; i++) c.lineTo(-26 + i * 13, i % 2 ? -52 : -30); c.lineTo(20, 78); c.stroke();
+    c.restore();
+  }
+  // one big spiral that rushes outward; afterwards still things seem to pull inward
+  function spiral(c, cx, cy, big, turn) {
+    const ARMS = 8, TWIST = 5.5, STEPS = 220, inner = 6, w = 3.1416 / ARMS;
+    c.fillStyle = '#000'; c.fillRect(cx - big, cy - big, big * 2, big * 2); c.fillStyle = '#fff'; c.beginPath();
+    for (let k = 0; k < ARMS; k++) {
+      const base = k / ARMS * 6.283 - turn;
+      for (let i = 0; i <= STEPS; i++) { const r = inner * (big / inner) ** (i / STEPS), a = base + TWIST * Math.log(r / inner); i ? c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      for (let i = STEPS; i >= 0; i--) { const r = inner * (big / inner) ** (i / STEPS), a = base + w + TWIST * Math.log(r / inner); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      c.closePath();
+    }
+    c.fill();
+  }
+  function finale(c, W, H) {
+    const cx = W / 2, cy = H / 2;
+    c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H);
+    // same type treatment as the page titles, on a soft dark pool so it stays readable
+    const size = Math.min(W * 0.2, 120), pool = c.createRadialGradient(cx, cy, 0, cx, cy, size * 2.4);
+    pool.addColorStop(0, '#000'); pool.addColorStop(0.55, 'rgba(0,0,0,.85)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    dot(c, cx, cy, size * 2.4, pool);
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px ${getComputedStyle(document.body).fontFamily}`; c.letterSpacing = `${-size * 0.035}px`;
+    c.fillStyle = grad(c, cy - size * 0.4, size * 0.8, '#fff', '#777'); c.fillText('Boom!', cx, cy);
+    c.restore();
+  }
+
+  stage(idx('boomart'), 'boomart', {
+    init() { drawn = ''; },
+    draw(c, dt, { W, H }) {
+      t += dt;
+      const m = MODES[mode], cx = W / 2, cy = H / 2;
+      if (m.seconds && left > 0) {
+        const before = Math.ceil(left); left -= dt;
+        if (Math.ceil(left) !== before) {
+          if (left > 0) { say('boommsg', `${m.msg} ${Math.ceil(left)}`); note(220 + (m.seconds - left) * 45, 0.25, 'sine', 0.2); }
+          else { say('boommsg', m.after); sweep(220, 36, 1.6, 0.9); noise(1.2, 500, 0.8, 'lowpass'); t = 0; }
+        }
+      }
+      c.clearRect(0, 0, W, H);
+      if (mode === 'snakes' || mode === 'hole') {
+        // still pictures: drawn once, then copied
+        if (drawn !== `${mode} ${W} ${H}`) { drawn = `${mode} ${W} ${H}`; const d = Math.min(devicePixelRatio || 1, 2); art.width = W * d; art.height = H * d; const g = art.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); (mode === 'snakes' ? snakes : hole)(g, W, H); }
+        c.drawImage(art, 0, 0, W, H);
+      } else if (mode === 'vortex') {
+        if (left > 0) { spiral(c, cx, cy, Math.hypot(cx, cy), t * 2.36); dot(c, cx, cy, 14, '#000'); dot(c, cx, cy, 6); }
+        else {
+          finale(c, W, H);
+          if (t < 0.5) { c.fillStyle = `rgba(255,255,255,${0.85 * (1 - t / 0.5)})`; c.fillRect(0, 0, W, H); }
+        }
+      } else {
+        c.fillStyle = left > 0 ? '#7d7d7d' : '#a6a6a6'; c.fillRect(0, 0, W, H);
+        if (left > 0) bulb(c, W, H);
+        dot(c, cx, cy, 7, '#000'); dot(c, cx, cy, 4);
+      }
+    }
+  });
+  $$('[data-boom]').forEach(b => { b.onclick = () => { pick(b.dataset.boom === mode && MODES[mode].seconds ? 'snakes' : b.dataset.boom); sweep(90, 360, 0.6, 0.35); }; });
+  leave[idx('boomart')] = () => pick('snakes');
+  pick('snakes');
 })();
 
 addEventListener('keydown', e => {
