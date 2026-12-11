@@ -1846,9 +1846,14 @@ const pointer = (extra = {}) => ({
       return;
     }
     c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H);
-    const size = Math.min(W * 0.24, 150);
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${size}px system-ui, sans-serif`; c.lineJoin = 'round';
-    c.strokeStyle = '#000'; c.lineWidth = size * 0.18; c.strokeText('BOOM!', cx, cy); c.fillStyle = '#fff'; c.fillText('BOOM!', cx, cy);
+    // same type treatment as the page titles, on a soft dark pool so it stays readable
+    const size = Math.min(W * 0.2, 120), pool = c.createRadialGradient(cx, cy, 0, cx, cy, size * 2.4);
+    pool.addColorStop(0, '#000'); pool.addColorStop(0.55, 'rgba(0,0,0,.85)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    dot(c, cx, cy, size * 2.4, pool);
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px ${getComputedStyle(document.body).fontFamily}`; c.letterSpacing = `${-size * 0.035}px`;
+    c.fillStyle = grad(c, cy - size * 0.4, size * 0.8, '#fff', '#777'); c.fillText('Boom!', cx, cy);
+    c.restore();
     c.textBaseline = 'alphabetic';
     const flash = 1 + left / 0.5; if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 0.85})`; c.fillRect(0, 0, W, H); left -= dt; }
   }
