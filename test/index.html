@@ -298,9 +298,9 @@ body.tripping header,body.tripping #tabs{visibility:hidden}
     <div class="tools"></div>
   </section>
   <section class="scene trip" data-name="Boom">
-    <canvas id="boomart" aria-label="Strong optical illusions"></canvas>
+    <canvas id="boomart" aria-label="Illusions that stay in your eyes"></canvas>
     <div class="label"><h1>Boom</h1><p id="boommsg"></p></div>
-    <div class="tools"><button class="btn" data-boom="snakes" aria-pressed="true">Snakes</button><button class="btn" data-boom="hole" aria-pressed="false">Hole</button><button class="btn" data-boom="vortex" aria-pressed="false">Vortex</button><button class="btn" data-boom="ghost" aria-pressed="false">Ghost</button></div>
+    <div class="tools"><button class="btn" data-boom="grow" aria-pressed="false">Grow</button><button class="btn" data-boom="shrink" aria-pressed="false">Shrink</button><button class="btn" data-boom="fall" aria-pressed="false">Waterfall</button><button class="btn" data-boom="wobble" aria-pressed="false">Wobble</button><button class="btn" data-boom="ghost" aria-pressed="false">Ghost</button></div>
   </section>
 </main>
 <nav id="tabs" role="tablist" aria-label="Choose a toy"><i id="pill"></i></nav>
@@ -1925,55 +1925,29 @@ const pointer = (extra = {}) => ({
   }));
 })();
 
-/* boom: strong optical illusions */
+/* boom: aftereffects that stay in your eyes after you look away */
 (() => {
-  const scene = $('#boomart').closest('.scene'), still = el('canvas'), art = el('canvas');
+  const scene = $('#boomart').closest('.scene'), still = el('canvas');
+  const HAND = 'Now look at your hand.';
   const MODES = {
-    snakes: { msg: 'Move your eyes around. Nothing is moving.' },
-    hole: { msg: 'Look at the middle. The hole keeps growing.' },
-    vortex: { msg: 'Stare at the dot.', seconds: 12, after: 'Now look at your hand.' },
-    ghost: { msg: 'Stare at the white dot.', seconds: 10, after: 'Keep looking at the dot.' }
+    idle: { msg: 'Pick one. Stare at the dot, then look at your hand.' },
+    grow: { msg: 'Stare at the dot.', seconds: 12, after: HAND },
+    shrink: { msg: 'Stare at the dot.', seconds: 12, after: HAND },
+    fall: { msg: 'Stare at the dot.', seconds: 12, after: HAND },
+    wobble: { msg: 'Stare at the dot.', seconds: 12, after: HAND },
+    ghost: { msg: 'Stare at the white dot.', seconds: 10, after: 'Keep looking at the dot, or look at a wall.' }
   };
-  let mode = 'snakes', left = 0, t = 0, drawn = '';
+  let mode = 'idle', left = 0, t = 0;
   still.width = still.height = 256;
   { const g = still.getContext('2d'); for (let i = 0; i < 9000; i++) { const v = rnd(30, 210) | 0; dot(g, rnd(0, 256), rnd(0, 256), rnd(1, 4), `rgb(${v},${v},${v})`); } }
 
   function pick(next) {
-    mode = next; t = 0; drawn = ''; left = MODES[mode].seconds || 0;
+    mode = next; t = 0; left = MODES[mode].seconds || 0;
     document.body.classList.toggle('tripping', !!left);
     $$('[data-boom]').forEach(b => b.setAttribute('aria-pressed', b.dataset.boom === mode));
     say('boommsg', left ? `${MODES[mode].msg} ${left}` : MODES[mode].msg);
   }
 
-  // rings that seem to turn: black, dark, white, light, repeated, is read by the eye as motion
-  function snakes(c, W, H) {
-    c.fillStyle = '#8c8c8c'; c.fillRect(0, 0, W, H);
-    const R = W < 600 ? 66 : 105, step = R * 2 + 6, cols = Math.ceil(W / step) + 1, rows = Math.ceil(H / step) + 1;
-    const parts = [['#000', 1], ['#595959', 2], ['#fff', 1], ['#c8c8c8', 2]], PERIODS = 18, unit = 6.283 / PERIODS / 6;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const x = (W - (cols - 1) * step) / 2 + i * step, y = (H - (rows - 1) * step) / 2 + j * step, dir = (i + j) % 2 ? -1 : 1;
-      for (let ring = 0; ring < 5; ring++) {
-        const outer = R * (1 - ring * 0.18), inner = outer - R * 0.16;
-        let a = ring * unit * 3;
-        for (let k = 0; k < PERIODS; k++) for (const [color, size] of parts) {
-          const b = a + dir * size * unit;
-          c.fillStyle = color; c.beginPath(); c.arc(x, y, outer, a, b, dir < 0); c.arc(x, y, inner, b, a, dir > 0); c.fill();
-          a = b;
-        }
-      }
-    }
-  }
-  // a soft black hole on a regular pattern reads as something you are falling into
-  function hole(c, W, H) {
-    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, W, H);
-    const gap = 26;
-    for (let y = (H / 2) % gap, row = 0; y < H + gap; y += gap / 2, row++) for (let x = (W / 2) % gap + (row % 2) * gap / 2 - gap; x < W + gap; x += gap) dot(c, x, y, 4.2, '#111');
-    const R = Math.min(W * 0.55, H * 0.34);
-    c.save(); c.translate(W / 2, H / 2); c.scale(1, 1.12);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
-    g.addColorStop(0, '#000'); g.addColorStop(0.45, '#000'); g.addColorStop(0.72, 'rgba(0,0,0,.72)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    dot(c, 0, 0, R, g); c.restore();
-  }
   // the negative of a light bulb: look away from it and a glowing one is left behind
   function bulb(c, W, H) {
     const s = Math.min(W / 300, H / 560);
@@ -1997,6 +1971,28 @@ const pointer = (extra = {}) => ({
     }
     c.fill();
   }
+  // stripes pouring down: afterwards still things creep upward
+  function fall(c, W, H) {
+    const p = 56;
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff';
+    for (let y = (t * p * 3) % p - p; y < H; y += p) c.fillRect(0, y, W, p / 2);
+  }
+  // rings of arms with neighbours turning opposite ways: afterwards surfaces seem to breathe and swim
+  function wobble(c, cx, cy, big) {
+    const ARMS = 24, RINGS = 7;
+    for (let i = RINGS - 1; i >= 0; i--) {
+      const outer = big * ((i + 1) / RINGS) ** 1.35, dir = i % 2 ? -1 : 1, turn = dir * t * 0.785, twist = dir * 0.55, w = 3.1416 / ARMS;
+      c.save(); c.beginPath(); c.arc(cx, cy, outer, 0, 6.283); c.clip(); c.fillStyle = '#000'; c.fill(); c.fillStyle = '#fff'; c.beginPath();
+      for (let k = 0; k < ARMS; k++) {
+        const a = k / ARMS * 6.283 + turn, far = outer * 1.08, mid = outer * 0.55;
+        c.moveTo(cx, cy);
+        c.quadraticCurveTo(cx + Math.cos(a + twist) * mid, cy + Math.sin(a + twist) * mid, cx + Math.cos(a) * far, cy + Math.sin(a) * far);
+        c.lineTo(cx + Math.cos(a + w) * far, cy + Math.sin(a + w) * far);
+        c.quadraticCurveTo(cx + Math.cos(a + w + twist) * mid, cy + Math.sin(a + w + twist) * mid, cx, cy);
+      }
+      c.fill(); c.restore();
+    }
+  }
   function finale(c, W, H) {
     const cx = W / 2, cy = H / 2;
     c.fillStyle = c.createPattern(still, 'repeat'); c.fillRect(0, 0, W, H);
@@ -2011,7 +2007,6 @@ const pointer = (extra = {}) => ({
   }
 
   stage(idx('boomart'), 'boomart', {
-    init() { drawn = ''; },
     draw(c, dt, { W, H }) {
       t += dt;
       const m = MODES[mode], cx = W / 2, cy = H / 2;
@@ -2023,13 +2018,18 @@ const pointer = (extra = {}) => ({
         }
       }
       c.clearRect(0, 0, W, H);
-      if (mode === 'snakes' || mode === 'hole') {
-        // still pictures: drawn once, then copied
-        if (drawn !== `${mode} ${W} ${H}`) { drawn = `${mode} ${W} ${H}`; const d = Math.min(devicePixelRatio || 1, 2); art.width = W * d; art.height = H * d; const g = art.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); (mode === 'snakes' ? snakes : hole)(g, W, H); }
-        c.drawImage(art, 0, 0, W, H);
-      } else if (mode === 'vortex') {
-        if (left > 0) { spiral(c, cx, cy, Math.hypot(cx, cy), t * 2.36); dot(c, cx, cy, 14, '#000'); dot(c, cx, cy, 6); }
-        else {
+      if (mode === 'idle') {
+        c.globalAlpha = 0.22; spiral(c, cx, cy, Math.hypot(cx, cy), 0); c.globalAlpha = 1;
+      } else if (mode !== 'ghost') {
+        if (left > 0) {
+          // all four stay near 3 stripes a second: strong, but not a strobe
+          const big = Math.hypot(cx, cy);
+          if (mode === 'shrink') spiral(c, cx, cy, big, t * 2.36);
+          else if (mode === 'grow') spiral(c, cx, cy, big, -t * 2.36);
+          else if (mode === 'fall') fall(c, W, H);
+          else wobble(c, cx, cy, big);
+          dot(c, cx, cy, 14, '#000'); dot(c, cx, cy, 6);
+        } else {
           finale(c, W, H);
           if (t < 0.5) { c.fillStyle = `rgba(255,255,255,${0.85 * (1 - t / 0.5)})`; c.fillRect(0, 0, W, H); }
         }
@@ -2040,9 +2040,9 @@ const pointer = (extra = {}) => ({
       }
     }
   });
-  $$('[data-boom]').forEach(b => { b.onclick = () => { pick(b.dataset.boom === mode && MODES[mode].seconds ? 'snakes' : b.dataset.boom); sweep(90, 360, 0.6, 0.35); }; });
-  leave[idx('boomart')] = () => pick('snakes');
-  pick('snakes');
+  $$('[data-boom]').forEach(b => { b.onclick = () => { pick(b.dataset.boom === mode ? 'idle' : b.dataset.boom); sweep(90, 360, 0.6, 0.35); }; });
+  leave[idx('boomart')] = () => pick('idle');
+  pick('idle');
 })();
 
 addEventListener('keydown', e => {
