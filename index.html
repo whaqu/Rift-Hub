@@ -18,6 +18,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search games" />
     </label>
+    <button id="account-btn" class="btn solid" type="button">Sign in</button>
   </header>
 
   <main>
@@ -45,6 +46,84 @@
   </main>
 
   <footer class="footer"><span>Rift Hub 2.0</span></footer>
+
+  <div id="account-modal" class="modal" data-view="login" hidden role="dialog" aria-modal="true" aria-label="Account">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <div id="acc-tabs" class="tabs">
+        <button class="tab active" type="button" data-tab="login">Sign in</button>
+        <button class="tab" type="button" data-tab="register">Create account</button>
+      </div>
+
+      <section class="acc-view" data-view="login">
+        <h2>Welcome back</h2>
+        <form id="login-form">
+          <p class="form-error" hidden></p>
+          <label><span>Nickname</span><input name="username" autocomplete="username" required minlength="2" maxlength="16" /></label>
+          <label><span>Password</span><input name="password" type="password" autocomplete="current-password" required minlength="8" /></label>
+          <div class="modal-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn solid" type="submit">Sign in</button></div>
+        </form>
+      </section>
+
+      <section class="acc-view" data-view="register">
+        <h2>Create an account</h2>
+        <p class="hint">A nickname and a password. No email needed, so there is no password reset: remember it.</p>
+        <p id="http-note" class="hint warn" hidden>This site is on plain http for now, so the password is not encrypted on the way. Do not reuse a password from somewhere else.</p>
+        <form id="register-form">
+          <p class="form-error" hidden></p>
+          <label><span>Nickname (2 to 16 letters, numbers or _)</span><input name="username" autocomplete="username" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_\u3131-\u318E\uAC00-\uD7A3]+" /></label>
+          <label><span>Password (8 or more characters)</span><input name="password" type="password" autocomplete="new-password" required minlength="8" /></label>
+          <div class="modal-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn solid" type="submit">Create account</button></div>
+        </form>
+      </section>
+
+      <section class="acc-view" data-view="profile">
+        <p class="profile-name"><i class="profile-dot"></i><span id="profile-name"></span></p>
+        <p class="hint"><span id="profile-role"></span></p>
+        <p id="dev-note" class="hint" hidden>Want to upload games? Developer access is granted by the site owner.</p>
+        <div class="modal-actions">
+          <button id="signout" class="btn" type="button">Sign out</button>
+          <button id="open-dev" class="btn solid" type="button" hidden>Developer</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="dev-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Developer">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card wide">
+      <h2>Developer</h2>
+      <p class="hint">Upload an HTML5 game as a .zip with index.html at the top, or add a link to a game hosted somewhere else.</p>
+      <form id="dev-form">
+        <p class="form-error" hidden></p>
+        <label><span>Title</span><input name="title" required maxlength="40" /></label>
+        <label><span>Description</span><input name="description" maxlength="280" /></label>
+        <label><span>Tags (comma separated, up to 5)</span><input name="tags" maxlength="120" placeholder="Puzzle, Arcade" /></label>
+        <div id="dev-kind" class="tabs">
+          <button class="tab active" type="button" data-kind="zip">HTML5 zip</button>
+          <button class="tab" type="button" data-kind="link">External link</button>
+        </div>
+        <label data-kind-field="zip"><span>Game file (.zip, up to 30 MB)</span><input name="bundle" type="file" accept=".zip,application/zip" /></label>
+        <label data-kind-field="link" hidden><span>Link</span><input name="url" type="url" placeholder="https://" /></label>
+        <label><span>Thumbnail (optional, up to 2 MB)</span><input name="thumbnail" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /></label>
+        <p class="hint warn" data-kind-field="zip">Hosted games run in a sandbox. They cannot use localStorage or cookies, and cannot see the hub login.</p>
+        <div class="modal-actions"><button class="btn" type="button" data-close>Close</button><button class="btn solid" type="submit">Publish</button></div>
+      </form>
+      <div class="manage"><h3>Your games</h3><div id="dev-list" class="manage-list"></div></div>
+    </div>
+  </div>
+
+  <div id="play-modal" class="modal play" hidden role="dialog" aria-modal="true" aria-label="Game">
+    <div class="modal-backdrop" data-close></div>
+    <div class="play-card">
+      <div class="play-bar">
+        <b id="play-title"></b><span id="play-by" class="play-by"></span>
+        <a id="play-open" class="btn" target="_blank" rel="noopener">Open in new tab</a>
+        <button class="btn" type="button" data-close>Close</button>
+      </div>
+      <iframe id="play-frame" title="Game" sandbox="allow-scripts allow-popups allow-pointer-lock allow-forms allow-modals" allow="fullscreen; gamepad; autoplay" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

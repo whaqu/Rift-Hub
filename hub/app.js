@@ -1,11 +1,14 @@
 /**
- * Rift Hub main script (black and white remake)
- *  - Merges games.json (hub games) with the shared link list from the server.
- *  - Hub games (local) open through launchGame() in gate.js, external games in a new tab.
+ * Rift Hub 2.0 main script
+ *  - Merges games.json (curated links) with the games developers published on this server.
+ *  - Hosted games open in a sandboxed player, links open in a new tab.
  *  - Cards react to the pointer: the whole grid leans toward the cursor and each card gets a spotlight.
  */
-import { launchGame } from '../shared/gate.js';
 import { initInputMode } from '../shared/input.js';
+import { loadLiveGames, refreshSession } from './api.js';
+import { initAccount } from './account.js';
+import { initDeveloper, openDeveloper } from './dev.js';
+import { openPlayer } from './play.js';
 
 initInputMode();
 
@@ -33,20 +36,27 @@ async function loadHubGames() {
     const res = await fetch('games.json', { cache: 'no-cache' });
     if (!res.ok) return [];
     const data = await res.json();
-    // games.json entries are local hub games by default. type "external" opens a url.
-    return (data.games || []).map((g) => ({ ...g, type: g.type === 'external' ? 'external' : 'local' }));
+    return (data.games || []).map((g) => ({ ...g, type: 'external' }));
   } catch {
     return [];
   }
 }
 
-async function init() {
-  // Show the loader until every list is in, so the page never flashes "0 games".
-  state.games = await loadHubGames();
-  $('#loading').hidden = true;
-  $('#count-label').hidden = false;
+async function loadGames() {
+  const [curated, published] = await Promise.all([loadHubGames(), loadLiveGames()]);
+  state.games = [...curated, ...published];
   renderTags();
   render();
+}
+
+async function init() {
+  initAccount({ openDeveloper });
+  initDeveloper(loadGames);
+  refreshSession();
+  // Show the loader until every list is in, so the page never flashes "0 games".
+  await loadGames();
+  $('#loading').hidden = true;
+  $('#count-label').hidden = false;
 }
 
 /* ───────── Rendering ───────── */
@@ -138,7 +148,7 @@ function createCard(game, index) {
   }
   const badge = document.createElement('span');
   badge.className = 'badge';
-  badge.textContent = game.type === 'local' ? 'Rift' : 'Link';
+  badge.textContent = game.type === 'hosted' ? 'Hosted' : 'Link';
   thumb.appendChild(badge);
   if (isFeatured) {
     const star = document.createElement('span');
@@ -153,6 +163,12 @@ function createCard(game, index) {
   desc.textContent = game.description || 'No description yet.';
 
   card.append(thumb, title, desc);
+  if (game.author) {
+    const by = document.createElement('small');
+    by.className = 'by';
+    by.textContent = `by ${game.author}`;
+    card.appendChild(by);
+  }
 
   if (game.tags?.length) {
     const tags = document.createElement('div');
@@ -196,12 +212,12 @@ function render() {
 }
 
 function openGame(game) {
-  if (game.type === 'local') {
-    // leaves a launch record in gate.js and opens a new tab
-    launchGame(game.id, game.path);
-  } else {
-    window.open(safeHttpUrl(game.url), '_blank', 'noopener,noreferrer');
+  if (game.type === 'hosted') {
+    openPlayer(game);
+    return;
   }
+  const url = safeHttpUrl(game.url);
+  if (url) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /* ───────── Interaction: spotlight + tilt on the hovered card ───────── */
