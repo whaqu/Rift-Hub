@@ -1,30 +1,6 @@
 {
   "games": [
     {
-      "id": "feed-animals",
-      "title": "Throw Food for Animals",
-      "description": "Train on the bar to throw farther, call animals from every zone and build income at your base. A 3D idle game.",
-      "tags": [
-        "3D",
-        "Simulation",
-        "Ranking"
-      ],
-      "path": "games/feed-animals/index.html",
-      "thumbnail": "Image/feed-animals.png"
-    },
-    {
-      "id": "fat-runner",
-      "title": "Snack Street Run",
-      "description": "Run down a food street collecting burgers and dodging food trucks. Three-lane 3D runner with swipe or arrow-key controls.",
-      "thumbnail": "Image/fat-runner-thumb.png",
-      "tags": [
-        "Burger",
-        "3D",
-        "Runner"
-      ],
-      "path": "games/fat-runner/index.html"
-    },
-    {
       "id": "rift-online",
       "title": "Rift Online",
       "description": "Open-field party hunting RPG with ten classes, advancement, an auction house and player trading.",
@@ -35,81 +11,6 @@
       "thumbnail": "Image/rift-online.png",
       "type": "external",
       "url": "https://whaqu.github.io/Rift-Online/"
-    },
-    {
-      "id": "slime-survivors",
-      "title": "Slime Survivors",
-      "description": "Auto-attack survival. Grow four weapons, hold out against the swarm and the Slime King boss. Just move; pick an upgrade each level.",
-      "tags": [
-        "Simple",
-        "Survival",
-        "Action",
-        "2D"
-      ],
-      "path": "games/slime-survivors/index.html",
-      "thumbnail": "Image/slime-survivors-thumb.png"
-    },
-    {
-      "id": "neon-breaker",
-      "title": "Neon Breaker",
-      "description": "Brick breaker with a combo multiplier, chain-reaction bombs, laser, fireball and multiball items, and a new layout every level.",
-      "tags": [
-        "Simple",
-        "Arcade",
-        "2D"
-      ],
-      "path": "games/neon-breaker/index.html",
-      "thumbnail": "Image/neon-breaker-thumb.png"
-    },
-    {
-      "id": "stack-tower",
-      "title": "Stack Tower",
-      "description": "Stack blocks perfectly from sunset to outer space. A one-tap timing game where PERFECT streaks make blocks grow back.",
-      "tags": [
-        "Simple",
-        "Timing",
-        "Casual",
-        "2D"
-      ],
-      "path": "games/stack-tower/index.html",
-      "thumbnail": "Image/stack-tower-thumb.png"
-    },
-    {
-      "id": "jelly-2048",
-      "title": "Jelly 2048",
-      "description": "A squishy 2048 puzzle with expressive jellies. Undo and the hammer get you out of tight spots.",
-      "tags": [
-        "Simple",
-        "Puzzle",
-        "2D"
-      ],
-      "path": "games/jelly-2048/index.html",
-      "thumbnail": "Image/jelly-2048-thumb.png"
-    },
-    {
-      "id": "cloud-hop",
-      "title": "Cloud Hop",
-      "description": "Hop up the clouds all the way to space. Coins, propeller, rocket and shield power-ups, and birds and UFOs to stomp.",
-      "tags": [
-        "Simple",
-        "Casual",
-        "Action",
-        "2D"
-      ],
-      "path": "games/cloud-hop/index.html",
-      "thumbnail": "Image/cloud-hop-thumb.png"
-    },
-    {
-      "id": "infinite-stairs",
-      "title": "Infinite Stairs",
-      "description": "Climb endless stairs with Climb and Turn buttons. Fever time, a new world and character every 100 floors.",
-      "tags": [
-        "Endless",
-        "Casual",
-        "2D"
-      ],
-      "path": "games/infinite-stairs/index.html",
-      "thumbnail": "Image/infinite-stairs-thumb.png"
     }
   ]
 }
