@@ -51,10 +51,16 @@ function onKicked() {
 }
 
 function showHubNotice() {
-  const el = box(`<div style="font-size:34px">🚪</div><h2 style="margin:8px 0;font-size:19px">다른 기기에서 접속했어요</h2>
-    <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#c9c2ee">${MESSAGE}<br>다시 접속하려면 로그인해 주세요.</p>
-    <button type="button" style="padding:11px 24px;border:0;border-radius:999px;background:#8b6bff;color:#fff;font-weight:700;font-size:14px;cursor:pointer">확인</button>`);
+  // The hub is English and black and white; the game variant above keeps the Korean text.
+  const el = document.createElement('div');
   el.id = 'rift-kicked';
+  el.setAttribute('role', 'alertdialog');
+  el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;';
+  el.innerHTML = `<div style="max-width:380px;width:100%;padding:24px 22px;border-radius:20px;background:linear-gradient(160deg,#1f1f1f,#0f0f0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 40px 80px -30px #000;color:#fff;text-align:center">
+    <h2 style="margin:0 0 8px;font-size:21px;letter-spacing:-.03em">Signed in somewhere else</h2>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#8a8a8a">This account was opened on another device, so this one was logged out. Log in again to continue here.</p>
+    <button type="button" style="height:38px;padding:0 24px;border:0;border-radius:99px;background:linear-gradient(180deg,#fff,#c9c9c9);color:#000;font-weight:600;font-size:14px;cursor:pointer">OK</button></div>`;
+  document.body.appendChild(el);
   el.querySelector('button').addEventListener('click', () => el.remove());
 }
 

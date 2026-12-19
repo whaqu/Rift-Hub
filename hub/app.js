@@ -1,8 +1,8 @@
 /**
- * Rift Hub 메인 스크립트
- *  - games.json(허브 게임) + 사용자가 추가한 외부 링크(localStorage)를 합쳐서 보여줍니다.
- *  - 허브 게임(local)은 gate.js의 launchGame()으로만 실행합니다.
- *  - 외부 게임(external)은 새 탭에서 엽니다.
+ * Rift Hub main script (black and white remake)
+ *  - Merges games.json (hub games) with the shared link list from the server.
+ *  - Hub games (local) open through launchGame() in gate.js, external games in a new tab.
+ *  - Cards react to the pointer: the whole grid leans toward the cursor and each card gets a spotlight.
  */
 import { launchGame } from '../shared/gate.js';
 import { fetchHubGames, HUB_ADMIN_URL, rpc } from '../shared/supabase.js';
@@ -13,14 +13,14 @@ initInputMode();
 const USER_KEY = 'rift:user-games';
 const $ = (sel) => document.querySelector(sel);
 
-const state = { games: [], query: '', tag: '전체', featured: null };
+const state = { games: [], query: '', tag: 'All', featured: null };
 
-/* ───────── 저사양 감지 ───────── */
+/* ───────── Low-power detection ───────── */
 if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) {
   document.documentElement.dataset.lite = '';
 }
 
-/* ───────── 데이터 ───────── */
+/* ───────── Data ───────── */
 function loadUserGames() {
   try {
     const list = JSON.parse(localStorage.getItem(USER_KEY) || '[]');
@@ -34,7 +34,7 @@ function saveUserGames(list) {
   try {
     localStorage.setItem(USER_KEY, JSON.stringify(list));
   } catch {
-    /* 저장 실패는 무시 (시크릿 모드 등) */
+    /* ignore storage failures (private mode etc.) */
   }
 }
 
@@ -56,7 +56,7 @@ async function loadHubGames() {
     const res = await fetch('games.json', { cache: 'no-cache' });
     if (!res.ok) return [];
     const data = await res.json();
-    // games.json 항목은 기본 local(허브 안 게임). type: "external"이면 url로 여는 외부 링크.
+    // games.json entries are local hub games by default. type "external" opens a url.
     return (data.games || []).map((g) => ({ ...g, type: g.type === 'external' ? 'external' : 'local' }));
   } catch {
     return [];
@@ -64,10 +64,10 @@ async function loadHubGames() {
 }
 
 async function init() {
-  // 목록을 다 불러올 때까지 로딩 표시. 0개로 먼저 보이지 않게 합니다.
+  // Show the loader until every list is in, so the page never flashes "0 games".
   const [hub, shared, featured] = await Promise.all([loadHubGames(), fetchHubGames(), rpc('hub_get_featured')]);
   state.featured = typeof featured === 'string' ? featured : null;
-  // 공유 목록(Supabase)을 우선 사용하고, 불러오지 못하면 이 브라우저의 임시 목록을 씁니다.
+  // Prefer the shared server list; fall back to this browser's own list if it cannot be loaded.
   const external = shared
     ? shared.map((g) => ({ ...g, type: 'external', tags: g.tags || [] }))
     : loadUserGames().map((g) => ({ ...g, type: 'external', tags: g.tags || [] }));
@@ -78,7 +78,7 @@ async function init() {
   render();
 }
 
-/* ───────── 렌더링 ───────── */
+/* ───────── Rendering ───────── */
 function hueFrom(text) {
   let h = 0;
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)) % 360;
@@ -88,47 +88,50 @@ function hueFrom(text) {
 function visibleGames() {
   const q = state.query.trim().toLowerCase();
   const list = state.games.filter((g) => {
-    const tagOk = state.tag === '전체' || (g.tags || []).includes(state.tag);
+    const tagOk = state.tag === 'All' || (g.tags || []).includes(state.tag);
     const text = `${g.title} ${g.description || ''} ${(g.tags || []).join(' ')}`.toLowerCase();
     return tagOk && (!q || text.includes(q));
   });
-  // 추천 게임은 맨 앞에 (나머지 순서는 그대로)
+  // The featured game goes first, the rest keep their order
   return [...list.filter((g) => g.id === state.featured), ...list.filter((g) => g.id !== state.featured)];
 }
 
 function renderTags() {
   const counts = new Map();
   state.games.forEach((g) => (g.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
-  const names = ['전체', ...[...counts.keys()].sort((x, y) => (x === '심플' ? -1 : y === '심플' ? 1 : counts.get(y) - counts.get(x) || x.localeCompare(y, 'ko')))];
-  if (!names.includes(state.tag)) state.tag = '전체';
-  const box = $('#tags'), btn = $('#cat-btn');
-  $('#cat-label').textContent = `카테고리: ${state.tag}`;
-  btn.classList.toggle('on', state.tag !== '전체');
-  const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  if (!btn.dataset.bound) {
-    btn.dataset.bound = '1';
-    btn.addEventListener('click', (e) => { e.stopPropagation(); const open = box.hidden; box.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
-    document.addEventListener('click', (e) => { if (!box.hidden && !e.target.closest('.cat')) close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  }
-  box.replaceChildren(
-    ...names.map((name) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('role', 'menuitemradio');
-      b.className = 'cat-item' + (name === state.tag ? ' active' : '');
-      const n = name === '전체' ? state.games.length : counts.get(name);
-      b.innerHTML = '<span></span><em></em>';
-      b.firstChild.textContent = name; b.lastChild.textContent = n;
-      b.addEventListener('click', () => {
-        state.tag = name;
-        close();
-        renderTags();
-        render();
-      });
-      return b;
-    }),
-  );
+  const names = ['All', ...[...counts.keys()].sort((x, y) => counts.get(y) - counts.get(x) || x.localeCompare(y))];
+  if (!names.includes(state.tag)) state.tag = 'All';
+  const box = $('#tags');
+  const bg = box.querySelector('.pill-bg');
+  const buttons = names.map((name) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(name === state.tag));
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      state.tag = name;
+      buttons.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      movePill(b);
+      render();
+    });
+    return b;
+  });
+  box.replaceChildren(bg, ...buttons);
+  const active = buttons[names.indexOf(state.tag)];
+  // place the sliding pill without animating the first time, then let it spring
+  bg.style.transition = 'none';
+  movePill(active);
+  requestAnimationFrame(() => requestAnimationFrame(() => { bg.style.transition = ''; }));
+}
+
+function movePill(btn) {
+  const bg = $('#tags .pill-bg');
+  if (!btn || !bg) return;
+  bg.style.width = `${btn.offsetWidth}px`;
+  bg.style.transform = `translateX(${btn.offsetLeft}px)`;
+  btn.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
 }
 
 function createCard(game, index) {
@@ -149,7 +152,7 @@ function createCard(game, index) {
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', () => {
-      // 이미지를 불러오지 못하면 첫 글자 표시로 대체
+      // if the image fails, show the first letter instead
       const letter = document.createElement('span');
       letter.className = 'letter';
       letter.textContent = [...game.title][0]?.toUpperCase() || '?';
@@ -164,19 +167,19 @@ function createCard(game, index) {
   }
   const badge = document.createElement('span');
   badge.className = 'badge';
-  badge.textContent = game.type === 'local' ? 'RIFT' : '링크';
+  badge.textContent = game.type === 'local' ? 'Rift' : 'Link';
   thumb.appendChild(badge);
   if (isFeatured) {
     const star = document.createElement('span');
     star.className = 'badge badge-featured';
-    star.textContent = '★ 추천';
+    star.textContent = 'Featured';
     thumb.appendChild(star);
   }
 
   const title = document.createElement('h3');
   title.textContent = game.title;
   const desc = document.createElement('p');
-  desc.textContent = game.description || '설명이 없습니다.';
+  desc.textContent = game.description || 'No description yet.';
 
   card.append(thumb, title, desc);
 
@@ -213,23 +216,23 @@ function render() {
   empty.hidden = list.length > 0;
   if (!empty.hidden) {
     const noGames = state.games.length === 0;
-    $('#empty-title').textContent = noGames ? '아직 등록된 게임이 없어요' : '검색 결과가 없어요';
+    $('#empty-title').textContent = noGames ? 'No games yet' : 'Nothing found';
     $('#empty-desc').textContent = noGames
-      ? '곧 새로운 게임이 추가될 예정입니다.'
-      : '다른 검색어나 태그를 선택해 보세요.';
+      ? 'New games are on the way.'
+      : 'Try another search or category.';
   }
 }
 
 function openGame(game) {
   if (game.type === 'local') {
-    // 허브를 통해서만 실행되도록 gate.js에 실행 기록을 남기고 새 창(탭)에서 엽니다.
+    // leaves a launch record in gate.js and opens a new tab
     launchGame(game.id, game.path);
   } else {
     window.open(safeHttpUrl(game.url), '_blank', 'noopener,noreferrer');
   }
 }
 
-/* ───────── 인터랙션: 카드 기울기 + 빛 ───────── */
+/* ───────── Interaction: spotlight + tilt on the hovered card ───────── */
 function attachTilt(card) {
   card.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
@@ -238,8 +241,8 @@ function attachTilt(card) {
     const y = e.clientY - r.top;
     card.style.setProperty('--mx', `${x}px`);
     card.style.setProperty('--my', `${y}px`);
-    card.style.setProperty('--ry', `${((x / r.width) - 0.5) * 12}deg`);
-    card.style.setProperty('--rx', `${(0.5 - y / r.height) * 12}deg`);
+    card.style.setProperty('--ry', `${((x / r.width) - 0.5) * 10}deg`);
+    card.style.setProperty('--rx', `${(0.5 - y / r.height) * 10}deg`);
   });
   card.addEventListener('pointerleave', () => {
     card.style.setProperty('--rx', '0deg');
@@ -247,7 +250,36 @@ function attachTilt(card) {
   });
 }
 
-/* ───────── 인터랙션: 마우스 글로우 ───────── */
+/* ───────── Interaction: magnet. Nearby cards lean toward the cursor ───────── */
+(() => {
+  const grid = $('#grid');
+  const REACH = 560;      // px: how far the pull reaches
+  const PULL = 14;        // px: strongest shift toward the cursor
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let raf = 0, px = 0, py = 0, active = false;
+  const frame = () => {
+    raf = 0;
+    for (const card of grid.children) {
+      if (!active || card.matches(':hover')) { card.style.setProperty('--tx', '0px'); card.style.setProperty('--ty', '0px'); continue; }
+      const r = card.getBoundingClientRect();
+      const dx = px - (r.left + r.width / 2);
+      const dy = py - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1;
+      const k = Math.max(0, 1 - d / REACH) ** 2 * PULL;
+      card.style.setProperty('--tx', `${(dx / d) * k}px`);
+      card.style.setProperty('--ty', `${(dy / d) * k}px`);
+    }
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || reduced.matches) return;
+    px = e.clientX; py = e.clientY; active = true; schedule();
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { active = false; schedule(); });
+  window.addEventListener('blur', () => { active = false; schedule(); });
+})();
+
+/* ───────── Interaction: cursor position for the dot grid ───────── */
 (() => {
   const root = document.documentElement;
   let raf = 0;
@@ -261,26 +293,26 @@ function attachTilt(card) {
   });
 })();
 
-/* ───────── 검색 ───────── */
+/* ───────── Search ───────── */
 $('#search').addEventListener('input', (e) => {
   state.query = e.target.value;
   render();
 });
 
-/* ───────── 링크 추가 모달 ───────── */
+/* ───────── Add-link modal ───────── */
 const modal = $('#modal');
 const form = $('#add-form');
 const errorBox = $('#form-error');
 let lastFocus = null;
 
-/* 어드민 창 안의 "등록한 링크 관리" 목록 (삭제는 여기서만 가능) */
+/* "Added links" list inside the admin window (the only place to delete) */
 function renderManageList() {
   const box = $('#manage-list');
   const mine = state.games.filter((g) => g.type === 'external');
   if (!mine.length) {
     const p = document.createElement('p');
     p.className = 'manage-empty';
-    p.textContent = '등록한 링크가 없습니다.';
+    p.textContent = 'No links added yet.';
     box.replaceChildren(p);
     return;
   }
@@ -294,14 +326,14 @@ function renderManageList() {
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'btn btn-danger';
-      del.textContent = '삭제';
+      del.textContent = 'Delete';
       del.addEventListener('click', async () => {
         if (!isAdmin()) return;
-        if (!confirm(`"${g.title}"을(를) 목록에서 삭제할까요?`)) return;
+        if (!confirm(`Remove "${g.title}" from the list?`)) return;
         try {
           await adminCall({ action: 'delete', id: g.id });
         } catch {
-          alert('삭제하지 못했습니다. 비밀번호를 확인하거나 다시 시도해 주세요.');
+          alert('Could not delete. Check the password or try again.');
           return;
         }
         state.games = state.games.filter((x) => x.id !== g.id);
@@ -315,12 +347,12 @@ function renderManageList() {
   );
 }
 
-/* 어드민 창 안의 "추천 게임" 지정 (허브에 1개만, 금색으로 표시되고 맨 앞에 놓임) */
+/* "Featured game" picker (only one; shown as the white card and placed first) */
 function renderFeaturedControl() {
   const sel = $('#featured-select');
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = '— 추천 없음 —';
+  none.textContent = 'None';
   sel.replaceChildren(none, ...state.games.map((g) => {
     const o = document.createElement('option');
     o.value = g.id;
@@ -328,23 +360,23 @@ function renderFeaturedControl() {
     return o;
   }));
   sel.value = state.featured && state.games.some((g) => g.id === state.featured) ? state.featured : '';
-  $('#featured-status').textContent = state.featured ? '' : '현재 추천 게임이 없습니다.';
+  $('#featured-status').textContent = state.featured ? '' : 'No featured game right now.';
 }
 
 $('#featured-save').addEventListener('click', async () => {
   if (!isAdmin()) return;
   const id = $('#featured-select').value || null;
   const status = $('#featured-status');
-  status.textContent = '저장 중…';
+  status.textContent = 'Saving...';
   try {
     await adminCall({ action: 'feature', id });
   } catch {
-    status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+    status.textContent = 'Could not save. Try again.';
     return;
   }
   state.featured = id;
   render();
-  status.textContent = id ? '추천 게임을 지정했어요.' : '추천을 해제했어요.';
+  status.textContent = id ? 'Featured game set.' : 'Featured game cleared.';
 });
 
 function openModal() {
@@ -362,18 +394,13 @@ function closeModal() {
   lastFocus?.focus?.();
 }
 
-/* ───────── 어드민 인증 ─────────
- * 주의: 정적 사이트라 이 확인은 브라우저 안에서만 이뤄집니다. 소스를 보는 사람이
- * 우회할 수 있으므로 "실수로 추가하는 것을 막는 잠금" 정도로만 보세요.
- * 진짜 권한 제어가 필요하면 Supabase 인증 + RLS로 옮겨야 합니다.
- */
-// 비밀번호는 Supabase Edge Function(hub-admin)에서 서버가 검증합니다.
-// 브라우저에는 입력한 비밀번호를 탭 메모리에만 보관합니다 (새로고침하면 다시 입력).
+/* ───────── Admin sign-in ───────── */
+// The server verifies the password. The browser keeps it in tab memory only (reload asks again).
 let adminPassword = null;
 
 const isAdmin = () => adminPassword !== null;
 
-/** hub-admin 함수 호출. 실패 시 Error를 던집니다. */
+/** Calls the admin endpoint. Throws on failure. */
 async function adminCall(payload) {
   const res = await fetch(HUB_ADMIN_URL, {
     method: 'POST',
@@ -418,8 +445,8 @@ authForm.addEventListener('submit', async (e) => {
   } catch (err) {
     adminPassword = null;
     authError.textContent = err.message === 'unauthorized'
-      ? '비밀번호가 올바르지 않습니다.'
-      : '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      ? 'Wrong password.'
+      : 'Could not reach the server. Try again in a moment.';
     authError.hidden = false;
     authForm.elements.password.select();
     return;
@@ -429,9 +456,9 @@ authForm.addEventListener('submit', async (e) => {
   openModal();
 });
 
-/* 추가 버튼은 화면에 보이지 않습니다. 아래 둘 중 하나로 열 수 있습니다.
- *  1) 화면 맨 아래 "© Rift Hub"를 2초 안에 5번 클릭
- *  2) 키보드 Ctrl + Alt + A
+/* The admin entry is hidden. Open it with either:
+ *  1) click the footer "Rift Hub" five times within 2 seconds
+ *  2) press Ctrl + Alt + A
  */
 const openAdmin = () => (isAdmin() ? openModal() : openAuth());
 
@@ -479,10 +506,10 @@ form.addEventListener('submit', async (e) => {
     errorBox.textContent = msg;
     errorBox.hidden = false;
   };
-  if (!isAdmin()) return fail('어드민 인증이 필요합니다. 창을 닫고 다시 시도해 주세요.');
-  if (!title) return fail('게임 이름을 입력해 주세요.');
-  if (!url) return fail('http:// 또는 https:// 로 시작하는 올바른 주소를 입력해 주세요.');
-  if (imageRaw && !thumbnail) return fail('이미지 주소는 http:// 또는 https:// 로 시작해야 합니다.');
+  if (!isAdmin()) return fail('Admin sign-in needed. Close this window and try again.');
+  if (!title) return fail('Enter a title.');
+  if (!url) return fail('Enter a valid address starting with http:// or https://.');
+  if (imageRaw && !thumbnail) return fail('The image address must start with http:// or https://.');
 
   let saved;
   try {
@@ -493,8 +520,8 @@ form.addEventListener('submit', async (e) => {
     saved = data.game;
   } catch (err) {
     return fail(err.message === 'unauthorized'
-      ? '비밀번호가 맞지 않습니다. 창을 닫고 다시 인증해 주세요.'
-      : '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      ? 'Wrong password. Close this window and sign in again.'
+      : 'Could not save. Try again in a moment.');
   }
 
   state.games.push({ ...saved, type: 'external', tags: saved.tags || [] });

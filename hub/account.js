@@ -1,6 +1,6 @@
 /**
- * 허브 계정 UI: 로그인 / 회원가입 / 내 계정 창
- * 로직은 shared/auth.js 를 씁니다 (게임과 같은 로그인 상태를 공유).
+ * Hub account UI: log in / sign up / profile.
+ * Logic lives in shared/auth.js (the login state is shared with every game).
  */
 import {
   register, login, logout, changePassword, refreshSession, onAuthChange, getNickname,
@@ -18,7 +18,7 @@ export function toast(msg) {
   toastEl.textContent = msg;
   toastEl.hidden = false;
   toastEl.classList.remove('show');
-  void toastEl.offsetWidth; // 애니메이션 재시작
+  void toastEl.offsetWidth; // restart the animation
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3800);
@@ -30,7 +30,7 @@ function setError(form, msg) {
   box.hidden = !msg;
 }
 
-/* 보기 전환: login | register | profile */
+/* View switch: login | register | profile */
 function show(view) {
   modal.dataset.view = view;
   modal.querySelectorAll('.tab').forEach((t) => {
@@ -57,17 +57,17 @@ function close() {
 
 function renderButton() {
   const nick = getNickname();
-  btn.textContent = nick ? `👤 ${nick}` : '로그인';
+  btn.textContent = nick || 'Log in';
   btn.classList.toggle('logged-in', !!nick);
-  btn.title = nick ? '내 계정' : '로그인 / 회원가입';
+  btn.title = nick ? 'My account' : 'Log in or sign up';
 }
 
-/* 요청 중에는 버튼을 잠가 중복 전송을 막는다 */
+/* Lock the button while a request runs so it cannot be sent twice */
 async function busy(form, fn) {
   const submit = $('button[type="submit"]', form);
   submit.disabled = true;
   const label = submit.textContent;
-  submit.textContent = '잠시만요…';
+  submit.textContent = 'One moment...';
   try { return await fn(); } finally { submit.disabled = false; submit.textContent = label; }
 }
 
@@ -84,13 +84,13 @@ $('#login-form').addEventListener('submit', async (e) => {
   const f = e.currentTarget;
   const nickname = f.elements.nickname.value.trim();
   const password = f.elements.password.value;
-  if (!nickname || !password) return setError(f, '닉네임과 비밀번호를 입력해 주세요.');
+  if (!nickname || !password) return setError(f, 'Enter your nickname and password.');
   setError(f, '');
   const r = await busy(f, () => login(nickname, password));
   if (!r.ok) return setError(f, r.message);
   f.reset();
   close();
-  toast(`${r.nickname}님, 어서 오세요!`);
+  toast(`Welcome back, ${r.nickname}.`);
 });
 
 $('#register-form').addEventListener('submit', async (e) => {
@@ -98,34 +98,34 @@ $('#register-form').addEventListener('submit', async (e) => {
   const f = e.currentTarget;
   const nickname = f.elements.nickname.value.trim();
   const { password, password2 } = f.elements;
-  if (!/^[0-9A-Za-z가-힣_]{2,12}$/.test(nickname)) return setError(f, '닉네임은 한글·영문·숫자·_ 로 2~12자여야 해요.');
-  if (password.value.length < 6) return setError(f, '비밀번호는 6자 이상이어야 해요.');
-  if (password.value !== password2.value) return setError(f, '비밀번호 확인이 달라요.');
+  if (!/^[0-9A-Za-z가-힣_]{2,12}$/.test(nickname)) return setError(f, 'Nickname: letters, numbers and _ only, 2 to 12 characters.');
+  if (password.value.length < 6) return setError(f, 'Password needs at least 6 characters.');
+  if (password.value !== password2.value) return setError(f, 'The two passwords do not match.');
   setError(f, '');
   const r = await busy(f, () => register(nickname, password.value));
   if (!r.ok) return setError(f, r.message);
   f.reset();
   close();
-  toast(r.resumed ? `${r.nickname}님, 기존 게임 진행을 이어받았어요!` : `${r.nickname}님, 가입을 환영해요!`);
+  toast(r.resumed ? `${r.nickname}, your earlier game progress was carried over.` : `Welcome, ${r.nickname}.`);
 });
 
 $('#pw-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
   const { old, next } = f.elements;
-  if (!old.value) return setError(f, '현재 비밀번호를 입력해 주세요.');
-  if (next.value.length < 6) return setError(f, '새 비밀번호는 6자 이상이어야 해요.');
+  if (!old.value) return setError(f, 'Enter your current password.');
+  if (next.value.length < 6) return setError(f, 'New password needs at least 6 characters.');
   setError(f, '');
   const r = await busy(f, () => changePassword(old.value, next.value));
   if (!r.ok) return setError(f, r.message);
   f.reset();
-  toast('비밀번호를 바꿨어요. 다른 기기는 로그아웃돼요.');
+  toast('Password changed. Other devices are logged out.');
 });
 
 $('#logout-btn').addEventListener('click', async () => {
   await logout();
   close();
-  toast('로그아웃했어요.');
+  toast('Logged out.');
 });
 
 onAuthChange(() => {
@@ -138,4 +138,4 @@ onAuthChange(() => {
 });
 
 renderButton();
-refreshSession(); // 저장된 로그인이 아직 유효한지 서버에 확인 (만료면 자동 로그아웃)
+refreshSession(); // check the saved login is still valid (logs out automatically if it expired)

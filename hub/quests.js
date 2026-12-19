@@ -1,6 +1,6 @@
 /**
- * 허브 리프트 토큰 UI: 상단 토큰 버튼 → 지금 할 수 있는 퀘스트 목록
- * 판정은 전부 서버(hub_quests). 이 파일은 목록을 그리고 게임을 열어 주기만 합니다.
+ * Hub Rift token UI: the token button opens the list of quests you can do now.
+ * The server decides everything; this file only draws the list and opens games.
  */
 import { launchGame } from '../shared/gate.js';
 import { fetchQuests } from '../shared/rift-token.js';
@@ -15,16 +15,16 @@ const modal = $('#quest-modal');
 const list = $('#quest-list');
 let lastFocus = null;
 let loading = false;
-let lastBalance = null;   // 마지막으로 서버가 알려 준 잔액 (실패 시 표시용)
+let lastBalance = null;   // last balance the server reported (shown if a refresh fails)
 
-/** 서버에서 확인한 잔액만 보여 줍니다. 확인 전(n === null)에는 숫자 대신 '…' (0이 잠깐 보였다 바뀌는 깜빡임 방지) */
+/** Only shows balances the server confirmed. Before that (n === null) it shows '...' so a 0 never flashes. */
 function setBalance(n) {
   const has = getNickname() !== null;
-  const text = n === null ? '…' : String(n);
+  const text = n === null ? '...' : String(n);
   countEl.hidden = !has;
   countEl.textContent = text;
   $('#quest-balance').textContent = has ? `× ${text}` : '';
-  btn.title = has ? (n === null ? '리프트 토큰 확인 중…' : `리프트 토큰 ${n}개`) : '리프트 토큰 퀘스트';
+  btn.title = has ? (n === null ? 'Checking tokens...' : `${n} Rift tokens`) : 'Rift token quests';
 }
 
 function showLoading() {
@@ -32,7 +32,7 @@ function showLoading() {
   const li = document.createElement('li');
   li.className = 'quest-loading';
   li.setAttribute('role', 'status');
-  li.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>퀘스트를 불러오는 중…</span>';
+  li.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Loading quests</span>';
   list.append(li);
 }
 
@@ -41,19 +41,22 @@ function showError() {
   const li = document.createElement('li');
   li.className = 'quest-loading';
   const msg = document.createElement('span');
-  msg.textContent = isQuotaBlocked() ? QUOTA_MESSAGE : '서버에 연결하지 못했어요.';
+  msg.textContent = isQuotaBlocked() ? QUOTA_MESSAGE : 'Could not reach the server.';
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'btn';
-  retry.textContent = '다시 시도';
+  retry.textContent = 'Try again';
   retry.addEventListener('click', refresh);
   li.append(msg, retry);
   list.append(li);
 }
 
-/** 서버 목록에 클라이언트 표시 정보(게임 이름·설명·경로)를 합칩니다. 서버가 모르는 항목은 무시. */
+/** Merges the client display info (game name, text, path) into the server list. */
 function merge(serverQuests) {
-  return serverQuests.map((s) => ({ ...s, ...(questById(s.id) ?? {}), title: s.title, goal: s.goal, done: !!s.done }));
+  return serverQuests.map((s) => {
+    const c = questById(s.id) ?? {};
+    return { ...s, ...c, gameName: c.en?.game ?? c.gameName, text: c.en?.text ?? c.text, title: c.en?.title ?? s.title, goal: s.goal, done: !!s.done };
+  });
 }
 
 function render(rows, loggedIn) {
@@ -67,7 +70,7 @@ function render(rows, loggedIn) {
     const name = document.createElement('b');
     name.textContent = q.title;
     const sub = document.createElement('span');
-    sub.textContent = q.done ? `${q.gameName ?? ''} · 완료! 토큰 ${q.reward}개를 받았어요` : `${q.gameName ?? ''} · ${q.text ?? ''}`;
+    sub.textContent = q.done ? `${q.gameName ?? ''} · Done. You earned ${q.reward} token${q.reward === 1 ? '' : 's'}` : `${q.gameName ?? ''}`;
     info.append(name, sub);
     if (!q.done && q.kind === 'feed_level' && loggedIn && q.progress != null) {
       const bar = document.createElement('div');
@@ -76,15 +79,15 @@ function render(rows, loggedIn) {
       fill.style.width = `${Math.min(100, (q.progress / q.goal) * 100)}%`;
       bar.append(fill);
       const t = document.createElement('small');
-      t.textContent = `현재 Lv ${q.progress.toLocaleString()} / ${q.goal.toLocaleString()}`;
+      t.textContent = `Level ${q.progress.toLocaleString()} / ${q.goal.toLocaleString()}`;
       info.append(bar, t);
     }
     const act = document.createElement('button');
     act.type = 'button';
-    if (q.done) { act.className = 'quest-check'; act.textContent = '✓'; act.disabled = true; act.setAttribute('aria-label', '완료'); }
+    if (q.done) { act.className = 'quest-check'; act.textContent = '✓'; act.disabled = true; act.setAttribute('aria-label', 'Done'); }
     else {
-      act.className = 'btn btn-accent quest-go';
-      act.textContent = '하러 가기';
+      act.className = 'btn solid quest-go';
+      act.textContent = 'Play';
       act.addEventListener('click', () => { if (q.path) launchGame(q.game, q.path); });
     }
     li.append(info, act);
@@ -97,9 +100,9 @@ async function refresh() {
   loading = true;
   const loggedIn = getNickname() !== null;
   $('#quest-hint').textContent = loggedIn
-    ? '조건을 달성하면 토큰이 자동으로 지급돼요. (서버가 확인해요)'
-    : '토큰은 로그인한 계정에만 쌓여요. 로그인하고 도전해 보세요!';
-  showLoading();                       // 서버 확인이 끝나기 전에는 목록·잔액을 보여 주지 않음
+    ? 'Tokens are granted automatically when you hit the goal. The server checks it.'
+    : 'Tokens only go to logged-in accounts. Log in, then give them a try.';
+  showLoading();                       // no list or balance until the server answers
   if (loggedIn) setBalance(null);
   const r = await fetchQuests();
   loading = false;
@@ -129,7 +132,7 @@ modal.addEventListener('click', (e) => { if (e.target.closest('[data-close-quest
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
 window.addEventListener('rift:token-earned', () => { if (!modal.hidden) refresh(); });
 onAuthChange(() => { lastBalance = null; setBalance(getNickname() ? null : 0); if (!modal.hidden) refresh(); else if (getNickname()) quietBalance(); });
-// 탭이 다시 보일 때(게임에서 받고 돌아왔을 때) 잔액 갱신
+// refresh the balance when the tab is visible again (coming back from a game)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && getNickname() && modal.hidden) quietBalance(); });
 
 async function quietBalance() {
@@ -138,5 +141,5 @@ async function quietBalance() {
   else if (lastBalance === null && getNickname()) setBalance(null);
 }
 
-setBalance(getNickname() ? null : 0);   // 로그인 상태면 서버 확인 전까지 '…'
+setBalance(getNickname() ? null : 0);   // logged in: '...' until the server answers
 if (getNickname()) quietBalance();
