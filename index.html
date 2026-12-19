@@ -1,158 +1,211 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Rift Hub</title>
-  <meta name="description" content="Rift Hub. A black and white hub for browser games." />
-  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="Rift Hub - 게임 허브" />
+  <meta name="theme-color" content="#07060f" />
   <link rel="stylesheet" href="hub/style.css" />
   <script type="module" src="shared/guard-boot.js"></script>
 </head>
 <body>
-  <div class="dots" aria-hidden="true"></div>
+  <!-- 배경: 흐르는 빛 덩어리 + 격자 + 마우스 글로우 -->
+  <div class="bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="grid"></span>
+  </div>
+  <div class="cursor-glow" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Rift Hub home"><span class="brand-mark"></span><b>Rift Hub</b></a>
+  <header class="topbar glass">
+    <a class="brand" href="./" aria-label="Rift Hub 홈">
+      <span class="brand-mark"></span>
+      <span class="brand-text">RIFT<b>HUB</b></span>
+    </a>
     <label class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search games" />
+      <input id="search" type="search" placeholder="게임 검색" autocomplete="off" />
     </label>
-    <button id="token-btn" class="token-btn" type="button" aria-haspopup="dialog" aria-label="Rift tokens"><span class="coin" aria-hidden="true"></span><span id="token-count" class="token-count" hidden></span></button>
-    <button id="account-btn" class="btn solid account-btn" type="button" aria-haspopup="dialog">Log in</button>
+    <button id="token-btn" class="token-btn" type="button" aria-haspopup="dialog" aria-label="리프트 토큰 퀘스트"><span class="coin" aria-hidden="true"></span><span id="token-count" class="token-count" hidden></span></button>
+    <button id="account-btn" class="btn btn-accent account-btn" type="button" aria-haspopup="dialog">로그인</button>
   </header>
 
   <main>
     <section class="hero">
-      <h1>Rift Hub</h1>
-      <p class="sub">Browser games, all in one place.</p>
+      <p class="eyebrow">GAME HUB</p>
+      <h1>균열 너머의 <span class="shimmer">게임</span>들</h1>
+      <p class="sub">리프트 허브에서 만든 게임과 직접 만든 웹게임을 한 곳에서 실행하세요.</p>
     </section>
 
-    <section class="toolbar" aria-label="Filter">
-      <div id="tags" class="pills" role="tablist" aria-label="Categories"><i class="pill-bg" aria-hidden="true"></i></div>
-      <p class="count"><span id="count"></span> <span id="count-label" hidden>games</span></p>
+    <section class="toolbar" aria-label="필터">
+      <div class="cat">
+        <button type="button" id="cat-btn" class="cat-btn" aria-haspopup="true" aria-expanded="false"><span class="cat-ico">☰</span><span id="cat-label">카테고리: 전체</span><span class="cat-caret">▾</span></button>
+        <div id="tags" class="cat-panel" role="menu" hidden></div>
+      </div>
+      <div class="count"><span id="count"></span><span id="count-label" hidden>개의 게임</span></div>
     </section>
 
     <div id="loading" class="loading" role="status" aria-live="polite">
       <span class="spinner" aria-hidden="true"></span>
-      <span>Loading games</span>
+      <span>게임 목록을 불러오는 중…</span>
     </div>
 
     <section id="grid" class="grid-cards" aria-live="polite"></section>
 
-    <section id="empty" class="empty" hidden>
-      <h2 id="empty-title">No games yet</h2>
-      <p id="empty-desc">New games are on the way.</p>
+    <section id="empty" class="empty glass" hidden>
+      <div class="empty-icon"></div>
+      <h2 id="empty-title">아직 등록된 게임이 없어요</h2>
+      <p id="empty-desc">곧 새로운 게임이 추가될 예정입니다.</p>
     </section>
   </main>
 
-  <footer class="footer"><span id="secret-trigger">Rift Hub</span></footer>
+  <footer class="footer">
+    <span id="secret-trigger">© Rift Hub</span>
+  </footer>
 
-  <!-- Admin sign-in -->
+  <!-- 어드민 인증 모달 -->
   <div id="auth-modal" class="modal" hidden>
     <div class="modal-backdrop" data-close-auth></div>
-    <form id="auth-form" class="modal-card" autocomplete="off" novalidate>
-      <h2>Admin</h2>
-      <p class="hint">Only the admin can add links and pick the featured game.</p>
-      <label><span>Admin password</span><input name="password" type="password" required autocomplete="off" /></label>
+    <form id="auth-form" class="modal-card glass" autocomplete="off" novalidate>
+      <h2>어드민 인증</h2>
+      <p class="hint">게임 링크는 어드민만 추가할 수 있습니다.</p>
+      <label>
+        <span>어드민 비밀번호</span>
+        <input name="password" type="password" required autocomplete="off" />
+      </label>
       <p id="auth-error" class="form-error" role="alert" hidden></p>
       <div class="modal-actions">
-        <button type="button" class="btn" data-close-auth>Cancel</button>
-        <button type="submit" class="btn solid">Continue</button>
+        <button type="button" class="btn" data-close-auth>취소</button>
+        <button type="submit" class="btn btn-accent">확인</button>
       </div>
     </form>
   </div>
 
-  <!-- Admin: add link, featured game, manage -->
+  <!-- 링크 추가 모달 -->
   <div id="modal" class="modal" hidden>
     <div class="modal-backdrop" data-close></div>
-    <form id="add-form" class="modal-card" autocomplete="off" novalidate>
-      <h2>Add a game link</h2>
-      <p class="hint">Register the address of a web game that lives somewhere else.</p>
-      <label><span>Title</span><input name="title" type="text" maxlength="40" required placeholder="My puzzle game" /></label>
-      <label><span>Game URL</span><input name="url" type="url" required placeholder="https://example.com/my-game" /></label>
-      <label><span>Image URL (optional)</span><input name="image" type="url" placeholder="https://example.com/thumbnail.png" /></label>
-      <label><span>One-line description (optional)</span><input name="description" type="text" maxlength="80" placeholder="What is it about?" /></label>
-      <label><span>Tags (optional, comma separated)</span><input name="tags" type="text" maxlength="40" placeholder="Puzzle, 2D" /></label>
+    <form id="add-form" class="modal-card glass" autocomplete="off" novalidate>
+      <h2>내 게임 링크 추가</h2>
+      <p class="hint">내가 따로 만든 웹게임의 주소를 등록합니다. 이 브라우저에만 저장됩니다.</p>
+
+      <label>
+        <span>게임 이름</span>
+        <input name="title" type="text" maxlength="40" required placeholder="예: 내 퍼즐 게임" />
+      </label>
+      <label>
+        <span>게임 주소 (https://)</span>
+        <input name="url" type="url" required placeholder="https://example.com/my-game" />
+      </label>
+      <label>
+        <span>이미지 주소 (선택, https://)</span>
+        <input name="image" type="url" placeholder="https://example.com/thumbnail.png" />
+      </label>
+      <label>
+        <span>한 줄 설명 (선택)</span>
+        <input name="description" type="text" maxlength="80" placeholder="어떤 게임인가요?" />
+      </label>
+      <label>
+        <span>태그 (선택, 쉼표로 구분)</span>
+        <input name="tags" type="text" maxlength="40" placeholder="퍼즐, 2D" />
+      </label>
+
       <p id="form-error" class="form-error" role="alert" hidden></p>
+
       <div class="modal-actions">
-        <button type="button" class="btn" data-close>Close</button>
-        <button type="submit" class="btn solid">Add</button>
+        <button type="button" class="btn" data-close>닫기</button>
+        <button type="submit" class="btn btn-accent">추가</button>
       </div>
 
       <div class="manage">
-        <h3>Featured game</h3>
+        <h3>추천 게임 (금색으로 표시, 맨 앞에 배치)</h3>
         <div class="featured-row">
-          <select id="featured-select" aria-label="Featured game"></select>
-          <button type="button" class="btn solid" id="featured-save">Save</button>
+          <select id="featured-select" aria-label="추천 게임"></select>
+          <button type="button" class="btn btn-accent" id="featured-save">저장</button>
         </div>
         <p id="featured-status" class="manage-empty" role="status"></p>
       </div>
 
       <div class="manage">
-        <h3>Added links</h3>
+        <h3>등록한 링크 관리</h3>
         <div id="manage-list" class="manage-list"></div>
       </div>
     </form>
   </div>
 
-  <!-- Rift tokens -->
+  <!-- 리프트 토큰 퀘스트 -->
   <div id="quest-modal" class="modal" hidden>
     <div class="modal-backdrop" data-close-quest></div>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="quest-title">
-      <h2 id="quest-title">Rift tokens <span id="quest-balance" class="quest-balance"></span></h2>
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="quest-title">
+      <h2 id="quest-title"><span class="coin" aria-hidden="true"></span> 리프트 토큰 <span id="quest-balance" class="quest-balance"></span></h2>
       <p class="hint" id="quest-hint"></p>
       <ul id="quest-list" class="quest-list"></ul>
-      <div class="modal-actions"><button type="button" class="btn" data-close-quest>Close</button></div>
+      <div class="modal-actions"><button type="button" class="btn" data-close-quest>닫기</button></div>
     </div>
   </div>
 
-  <!-- Account: log in / sign up / profile -->
+  <!-- 계정: 로그인 / 회원가입 / 내 계정 -->
   <div id="account-modal" class="modal" data-view="login" hidden>
     <div class="modal-backdrop" data-close-account></div>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Account">
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-label="계정">
       <div class="tabs" role="tablist">
-        <button type="button" class="tab" data-tab="login" role="tab">Log in</button>
-        <button type="button" class="tab" data-tab="register" role="tab">Sign up</button>
+        <button type="button" class="tab" data-tab="login" role="tab">로그인</button>
+        <button type="button" class="tab" data-tab="register" role="tab">회원가입</button>
       </div>
 
       <form id="login-form" class="acc-view" data-view="login" novalidate>
-        <p class="hint">Log in to carry your game progress to any device.</p>
-        <label><span>Nickname</span><input name="nickname" type="text" maxlength="12" autocomplete="username" required /></label>
-        <label><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
+        <p class="hint">리프트 허브 계정으로 로그인하면 어느 기기에서든 게임 진행을 이어서 할 수 있어요.</p>
+        <label><span>닉네임</span>
+          <input name="nickname" type="text" maxlength="12" autocomplete="username" required />
+        </label>
+        <label><span>비밀번호</span>
+          <input name="password" type="password" autocomplete="current-password" required />
+        </label>
         <p class="form-error" role="alert" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn" data-close-account>Close</button>
-          <button type="submit" class="btn solid">Log in</button>
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="submit" class="btn btn-accent">로그인</button>
         </div>
       </form>
 
       <form id="register-form" class="acc-view" data-view="register" novalidate>
-        <p class="hint">No email needed. Your nickname is used in every game.</p>
-        <label><span>Nickname (letters, numbers, _, 2 to 12 characters)</span><input name="nickname" type="text" maxlength="12" autocomplete="username" required /></label>
-        <label><span>Password (6 or more characters)</span><input name="password" type="password" autocomplete="new-password" required /></label>
-        <label><span>Repeat password</span><input name="password2" type="password" autocomplete="new-password" required /></label>
-        <p class="hint warn">There is no email, so a lost password cannot be recovered. If you already played under this nickname, that progress is carried over.</p>
+        <p class="hint">이메일 없이 닉네임과 비밀번호만으로 만들어요. 게임에서도 이 닉네임이 그대로 쓰여요.</p>
+        <label><span>닉네임 (한글·영문·숫자·_ 2~12자)</span>
+          <input name="nickname" type="text" maxlength="12" autocomplete="username" required />
+        </label>
+        <label><span>비밀번호 (6자 이상)</span>
+          <input name="password" type="password" autocomplete="new-password" required />
+        </label>
+        <label><span>비밀번호 확인</span>
+          <input name="password2" type="password" autocomplete="new-password" required />
+        </label>
+        <p class="hint warn">⚠ 이메일이 없어서 비밀번호를 잃어버리면 찾을 수 없어요. 꼭 기억해 두세요.<br />
+          이미 같은 닉네임으로 게임을 하고 있었다면, 그 진행을 이어받아요.</p>
         <p class="form-error" role="alert" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn" data-close-account>Close</button>
-          <button type="submit" class="btn solid">Create account</button>
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="submit" class="btn btn-accent">가입하기</button>
         </div>
       </form>
 
       <div class="acc-view" data-view="profile">
         <p class="profile-name"><span class="profile-dot" aria-hidden="true"></span><b id="profile-nick"></b></p>
-        <p class="hint">You are logged in. Games use this nickname.</p>
+        <p class="hint">로그인 중이에요. 게임에서 이 닉네임으로 플레이돼요.</p>
         <form id="pw-form" class="pw-form" novalidate>
-          <h3>Change password</h3>
-          <label><span>Current password</span><input name="old" type="password" autocomplete="current-password" required /></label>
-          <label><span>New password (6 or more characters)</span><input name="next" type="password" autocomplete="new-password" required /></label>
+          <h3>비밀번호 변경</h3>
+          <label><span>현재 비밀번호</span>
+            <input name="old" type="password" autocomplete="current-password" required />
+          </label>
+          <label><span>새 비밀번호 (6자 이상)</span>
+            <input name="next" type="password" autocomplete="new-password" required />
+          </label>
           <p class="form-error" role="alert" hidden></p>
-          <button type="submit" class="btn">Change</button>
+          <button type="submit" class="btn">변경하기</button>
         </form>
         <div class="modal-actions">
-          <button type="button" class="btn" data-close-account>Close</button>
-          <button type="button" id="logout-btn" class="btn danger">Log out</button>
+          <button type="button" class="btn" data-close-account>닫기</button>
+          <button type="button" id="logout-btn" class="btn btn-danger">로그아웃</button>
         </div>
       </div>
     </div>

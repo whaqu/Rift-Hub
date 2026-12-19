@@ -2,35 +2,35 @@
   "games": [
     {
       "id": "feed-animals",
-      "title": "Throw Food for Animals",
-      "description": "Train on the bar to throw farther, call animals from every zone and build income at your base. A 3D idle game.",
+      "title": "동물에게 먹이를 던지세요",
+      "description": "철봉으로 힘을 키워 먹이를 더 멀리 던지고, 구역마다 다른 동물을 불러 기지에서 수익을 쌓는 3D 키우기 게임",
       "tags": [
         "3D",
-        "Simulation",
-        "Ranking"
+        "시뮬레이션",
+        "랭킹"
       ],
       "path": "games/feed-animals/index.html",
       "thumbnail": "Image/feed-animals.png"
     },
     {
       "id": "fat-runner",
-      "title": "Snack Street Run",
-      "description": "Run down a food street collecting burgers and dodging food trucks. Three-lane 3D runner with swipe or arrow-key controls.",
+      "title": "먹자골목 런",
+      "description": "먹자골목을 달리며 햄버거를 모으고 푸드 트럭을 피하는 3차선 3D 러너. 스와이프/방향키로 차선 이동·점프·구르기",
       "thumbnail": "Image/fat-runner-thumb.png",
       "tags": [
-        "Burger",
+        "햄버거",
         "3D",
-        "Runner"
+        "러너"
       ],
       "path": "games/fat-runner/index.html"
     },
     {
       "id": "rift-online",
-      "title": "Rift Online",
-      "description": "Open-field party hunting RPG with ten classes, advancement, an auction house and player trading.",
+      "title": "리프트 온라인",
+      "description": "오픈 필드 파티 사냥 RPG. 직업 10종, 전직, 경매장, 유저 간 거래",
       "tags": [
         "RPG",
-        "Multiplayer"
+        "멀티플레이"
       ],
       "thumbnail": "Image/rift-online.png",
       "type": "external",
@@ -38,12 +38,12 @@
     },
     {
       "id": "slime-survivors",
-      "title": "Slime Survivors",
-      "description": "Auto-attack survival. Grow four weapons, hold out against the swarm and the Slime King boss. Just move; pick an upgrade each level.",
+      "title": "슬라임 서바이벌",
+      "description": "무기 4종을 키우며 몰려오는 적과 보스 슬라임 킹을 버티는 자동 공격 서바이벌. 이동만 하면 공격, 레벨업마다 강화 선택",
       "tags": [
-        "Simple",
-        "Survival",
-        "Action",
+        "심플",
+        "서바이벌",
+        "액션",
         "2D"
       ],
       "path": "games/slime-survivors/index.html",
@@ -51,11 +51,11 @@
     },
     {
       "id": "neon-breaker",
-      "title": "Neon Breaker",
-      "description": "Brick breaker with a combo multiplier, chain-reaction bombs, laser, fireball and multiball items, and a new layout every level.",
+      "title": "네온 브레이커",
+      "description": "콤보로 점수 배율을 올리는 벽돌깨기. 폭탄 벽돌 연쇄, 레이저·파이어볼·멀티볼 아이템, 레벨마다 다른 배치",
       "tags": [
-        "Simple",
-        "Arcade",
+        "심플",
+        "아케이드",
         "2D"
       ],
       "path": "games/neon-breaker/index.html",
@@ -63,12 +63,12 @@
     },
     {
       "id": "stack-tower",
-      "title": "Stack Tower",
-      "description": "Stack blocks perfectly from sunset to outer space. A one-tap timing game where PERFECT streaks make blocks grow back.",
+      "title": "스택 타워",
+      "description": "블록을 딱 맞춰 쌓아 노을 하늘에서 우주까지! PERFECT 연속이면 블록이 다시 커지는 원탭 타이밍 게임",
       "tags": [
-        "Simple",
-        "Timing",
-        "Casual",
+        "심플",
+        "타이밍",
+        "캐주얼",
         "2D"
       ],
       "path": "games/stack-tower/index.html",
@@ -76,11 +76,11 @@
     },
     {
       "id": "jelly-2048",
-      "title": "Jelly 2048",
-      "description": "A squishy 2048 puzzle with expressive jellies. Undo and the hammer get you out of tight spots.",
+      "title": "젤리 2048",
+      "description": "말랑말랑 표정 있는 젤리를 밀어 합치는 2048 퍼즐. 되돌리기·망치로 위기 탈출",
       "tags": [
-        "Simple",
-        "Puzzle",
+        "심플",
+        "퍼즐",
         "2D"
       ],
       "path": "games/jelly-2048/index.html",
@@ -88,12 +88,12 @@
     },
     {
       "id": "cloud-hop",
-      "title": "Cloud Hop",
-      "description": "Hop up the clouds all the way to space. Coins, propeller, rocket and shield power-ups, and birds and UFOs to stomp.",
+      "title": "구름 점프",
+      "description": "구름을 밟고 하늘 끝 우주까지! 코인, 프로펠러·로켓·방패, 새와 UFO를 밟아 쓰러뜨리는 점프 게임",
       "tags": [
-        "Simple",
-        "Casual",
-        "Action",
+        "심플",
+        "캐주얼",
+        "액션",
         "2D"
       ],
       "path": "games/cloud-hop/index.html",
@@ -101,11 +101,11 @@
     },
     {
       "id": "infinite-stairs",
-      "title": "Infinite Stairs",
-      "description": "Climb endless stairs with Climb and Turn buttons. Fever time, a new world and character every 100 floors.",
+      "title": "무한의 계단",
+      "description": "끝없는 계단을 오르기/방향전환으로 올라가는 무한 모드. 피버 타임, 100층마다 바뀌는 세계와 새 캐릭터",
       "tags": [
-        "Endless",
-        "Casual",
+        "무한",
+        "캐주얼",
         "2D"
       ],
       "path": "games/infinite-stairs/index.html",

@@ -66,19 +66,19 @@ function clearSession() {
 }
 
 const ERRORS = {
-  bad_nickname: 'Nickname: letters, numbers and _ only, 2 to 12 characters.',
-  reserved: 'That nickname is not allowed.',
-  bad_password: 'Password needs at least 6 characters.',
-  nickname_taken: 'That nickname is already taken.',
-  invalid: 'Wrong nickname or password.',
-  too_many: 'Too many attempts. Try again in a moment.',
-  not_logged_in: 'You need to log in first.',
+  bad_nickname: '닉네임은 한글·영문·숫자·_ 로 2~12자여야 해요.',
+  reserved: '사용할 수 없는 닉네임이에요.',
+  bad_password: '비밀번호는 6자 이상이어야 해요.',
+  nickname_taken: '이미 사용 중인 닉네임이에요.',
+  invalid: '닉네임 또는 비밀번호가 맞지 않아요.',
+  too_many: '시도가 너무 많아요. 잠시 후 다시 해 주세요.',
+  not_logged_in: '로그인이 필요해요.',
 };
 
 function explain(r) {
-  if (r === undefined) return isQuotaBlocked() ? QUOTA_MESSAGE : 'Could not reach the server. Try again in a moment.';
-  if (r && r.error === 'locked') return `Too many wrong passwords. Try again in ${r.retry ?? 120} seconds.`;
-  return ERRORS[r?.error] ?? 'The request failed.';
+  if (r === undefined) return isQuotaBlocked() ? QUOTA_MESSAGE : '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  if (r && r.error === 'locked') return `비밀번호를 여러 번 틀려서 잠겼어요. ${r.retry ?? 120}초 뒤에 다시 해 주세요.`;
+  return ERRORS[r?.error] ?? '요청에 실패했어요.';
 }
 
 /** 가입. 같은 닉네임의 기존 게임 진행(또는 이 기기의 손님 진행)이 있으면 이어받습니다. */
@@ -107,7 +107,7 @@ export async function changePassword(oldPassword, newPassword) {
   if (!t) return { ok: false, message: ERRORS.not_logged_in };
   const r = await rpc('hub_change_password', { p_token: t, p_old: oldPassword, p_new: newPassword }, 10000);
   if (r && r.ok) return { ok: true };
-  if (r && r.error === 'invalid') return { ok: false, message: 'Current password is wrong.' };
+  if (r && r.error === 'invalid') return { ok: false, message: '현재 비밀번호가 맞지 않아요.' };
   return { ok: false, message: explain(r) };
 }
 

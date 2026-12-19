@@ -56,7 +56,7 @@ test('402(사용량 한도 초과)는 연결 실패와 다른 안내 문구', as
   assert.equal(isQuotaBlocked(), true);
   assert.equal(r.message, QUOTA_MESSAGE);
   globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
-  assert.equal((await login('a', 'secret1')).message, 'Could not reach the server. Try again in a moment.');
+  assert.equal((await login('a', 'secret1')).message, '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
   await rpc('x', {});
   assert.equal(isQuotaBlocked(), false);
